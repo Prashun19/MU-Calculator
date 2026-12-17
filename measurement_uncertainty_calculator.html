@@ -1,0 +1,3380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Measurement Uncertainty Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- DOCX Library for Word Document Export -->
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <!-- html2pdf.js for direct PDF export (100% reliable in Google Sites iframes) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- JSZip & PDF.js for in-browser Calibration Certificate ZIP/PDF Extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: #f4f7fb;
+      color: #0f172a;
+    }
+
+    .app-card {
+      background-color: #ffffff;
+      border: 1px solid #e5e9f0;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+
+    .app-card-header {
+      background-color: #ffffff;
+      border-bottom: 1px solid #eef2f6;
+      padding: 18px 24px;
+    }
+
+    .app-input {
+      width: 100%;
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.925rem;
+      color: #1e293b;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .app-input:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+
+    .app-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .btn-shadow {
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+      transition: all 0.15s ease;
+    }
+
+    .btn-shadow:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+    }
+
+    .btn-shadow:active {
+      transform: translateY(0);
+    }
+
+    /* Clean Print / PDF Report Styling */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        font-size: 11px !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .app-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        margin-bottom: 12px !important;
+        break-inside: avoid;
+      }
+      .app-input, select {
+        border: none !important;
+        background: transparent !important;
+        padding: 2px 0 !important;
+        box-shadow: none !important;
+      }
+      @page {
+        margin: 12mm;
+        size: A4 portrait;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-8 px-4 sm:px-6 lg:px-8 antialiased">
+
+  <div class="max-w-[1200px] mx-auto space-y-6">
+
+    <!-- Page Header -->
+    <header class="text-center space-y-4">
+      <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+        Measurement Uncertainty Calculator
+      </h1>
+      <div class="flex flex-wrap items-center justify-center gap-3 no-print">
+        <button id="viewHistoryBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold btn-shadow">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>View History</span>
+          <span id="historyCountBadge" class="hidden ml-1 px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-white/20 text-white">0</span>
+        </button>
+        <button id="machineMasterBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold btn-shadow">
+          <i class="fa-solid fa-microscope"></i>
+          <span>Machine Master / Import ZIP</span>
+          <span id="machineCountBadge" class="ml-1 px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-white/20 text-white">0</span>
+        </button>
+        <button id="selectLocalFolderBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold btn-shadow">
+          <i id="localFolderIcon" class="fa-solid fa-folder-open text-amber-500"></i>
+          <span id="localFolderLabel">Set Local PDF Folder</span>
+        </button>
+        <button id="cloudSettingsBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold btn-shadow">
+          <span id="cloudStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="cloudStatusText">Connect Cloud (Google Sites)</span>
+          <i class="fa-solid fa-gear text-slate-400 text-xs"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Section 1: Test Information -->
+    <section class="app-card">
+      <div class="app-card-header flex items-center gap-2.5">
+        <i class="fa-regular fa-file-lines text-blue-600 text-xl"></i>
+        <h2 class="text-xl font-bold text-slate-900">Test Information</h2>
+      </div>
+      <div class="bg-[#e9eef5] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div>
+          <label for="testParameter" class="block text-sm font-semibold text-slate-800 mb-2">Test Parameter</label>
+          <input id="testParameter" type="text" placeholder="Enter test parameter" class="app-input" />
+        </div>
+        <div>
+          <label for="sampleCodeNo" class="block text-sm font-semibold text-slate-800 mb-2">Sample Code No.</label>
+          <input id="sampleCodeNo" type="text" placeholder="Enter sample code" class="app-input" />
+        </div>
+        <div>
+          <label for="sampleNo" class="block text-sm font-semibold text-slate-800 mb-2">Sample No.</label>
+          <input id="sampleNo" type="text" placeholder="Enter sample number" class="app-input" />
+        </div>
+        <div>
+          <label for="testDate" class="block text-sm font-semibold text-slate-800 mb-2">Date</label>
+          <input id="testDate" type="date" class="app-input" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1B: Quick Machine Selector & Auto-Calculate Bar -->
+    <section class="app-card no-print">
+      <div class="app-card-header flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-wand-magic-sparkles text-emerald-600 text-xl"></i>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">Quick Machine Auto-Fill &amp; Auto-Calculate</h2>
+            <p class="text-xs text-slate-500">Select a machine to auto-fetch Type B (Value, K, Y, Z) &amp; Standard Uncertainty (A, B, C) and calculate automatically</p>
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+          <input id="autoCalcToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
+          <span class="text-xs font-semibold text-emerald-800">Auto-Calculate All Steps</span>
+        </label>
+      </div>
+      <div class="bg-[#f8fafc] p-5 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-7">
+            <label for="quickMachineSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">Select Machine / Equipment (from Master Library)</label>
+            <select id="quickMachineSelect" class="app-input cursor-pointer">
+              <option value="">-- Select a Machine to Auto-Fill --</option>
+            </select>
+          </div>
+          <div class="md:col-span-5 flex flex-wrap items-center gap-2">
+            <button id="addSelectedMachineBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-plus text-xs"></i>
+              <span>Add Machine to Test</span>
+            </button>
+            <button id="openZipImportQuickBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-file-zipper text-amber-500"></i>
+              <span>Import ZIP</span>
+            </button>
+          </div>
+        </div>
+        <div id="selectedMachinesSummary" class="hidden flex-wrap items-center gap-2 pt-1 text-xs">
+          <!-- Active auto-filled machine badges -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Measurement Values -->
+    <section class="app-card">
+      <div class="app-card-header flex flex-wrap items-center gap-3">
+        <i class="fa-solid fa-calculator text-blue-600 text-xl"></i>
+        <h2 class="text-xl font-bold text-slate-900">Measurement Values</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+          Min 3 entries
+        </span>
+      </div>
+      <div class="bg-[#f8fafc] p-6 space-y-5">
+        <!-- 5-column responsive grid -->
+        <div id="measurementGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <!-- Dynamic measurement inputs injected by JS -->
+        </div>
+
+        <!-- Action Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1 no-print">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="addEntryBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-plus text-xs"></i>
+              <span>Add Entry</span>
+            </button>
+            <button id="removeEntryBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#ef4444] hover:bg-[#dc2626] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-xmark text-xs"></i>
+              <span>Remove Entry</span>
+            </button>
+          </div>
+          <button id="calcTypeABtn" type="button" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold btn-shadow">
+            Calculate Type A Uncertainty
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Type A Uncertainty Results -->
+    <section id="typeAResultsSection" class="app-card hidden">
+      <div class="app-card-header">
+        <h2 class="text-xl font-bold text-slate-900">Type A Uncertainty Results</h2>
+      </div>
+      <div class="bg-[#f8fafc] p-6 space-y-4 text-sm text-slate-800">
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-900">Mean Formula:</p>
+          <p class="text-slate-700">μ = (X₁ + X₂ + X₃ + ... + Xₙ) / n</p>
+        </div>
+
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-900">Mean Calculation:</p>
+          <p id="meanCalcText" class="text-slate-700 break-words"></p>
+        </div>
+
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-900">Standard Deviation Formula:</p>
+          <p class="text-slate-700">s = √{Σ(Xᵢ - μ)² / (n-1)}</p>
+        </div>
+
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-900">Standard Deviation Calculation:</p>
+          <p id="stdDevCalcText" class="text-slate-700 break-words"></p>
+        </div>
+
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-900">Type A Standard Uncertainty (uₐ):</p>
+          <p id="uACalcText" class="text-slate-700"></p>
+        </div>
+
+        <hr class="border-slate-200 my-4" />
+
+        <!-- Variety Selector -->
+        <div class="space-y-3">
+          <label for="typeAVarietySelect" class="block font-semibold text-slate-900">Select Type A Uncertainty % Variety:</label>
+          <select id="typeAVarietySelect" class="app-input cursor-pointer">
+            <option value="percent">%</option>
+            <option value="non_percent">Non %</option>
+            <option value="other">Other (manual input)</option>
+          </select>
+
+          <!-- Non % conversion formula display -->
+          <div id="nonPercentDisplay" class="hidden p-3.5 rounded-lg bg-blue-50/70 border border-blue-200 text-slate-800 text-sm">
+            <p class="font-semibold text-blue-900 mb-1">Type A Uncertainty % Conversion (Non %):</p>
+            <p id="nonPercentCalcText" class="text-blue-800"></p>
+          </div>
+
+          <!-- Other manual input -->
+          <div id="manualUaPercentBox" class="hidden max-w-sm space-y-1.5">
+            <label for="manualUaPercentInput" class="block text-xs font-semibold text-slate-700">Enter Manual Type A Uncertainty (%):</label>
+            <input id="manualUaPercentInput" type="number" step="any" placeholder="e.g., 0.5000" class="app-input" />
+          </div>
+
+          <div class="pt-1 no-print">
+            <button id="confirmProceedBtn" type="button" class="px-5 py-2.5 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold btn-shadow">
+              Confirm and Proceed
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Post-Confirmation Container (Type B, Standard Ux, Combined, Expanded) -->
+    <div id="postTypeAContainer" class="hidden space-y-6">
+
+      <!-- Section 4: Type B Uncertainties -->
+      <section class="app-card">
+        <div class="app-card-header flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-bold text-slate-900">Type B Uncertainties</h2>
+          <button id="addTypeBBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0ea5e9] hover:bg-[#0284c7] text-white text-sm font-semibold btn-shadow no-print">
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>Add Type B</span>
+          </button>
+        </div>
+        <div class="bg-[#f8fafc] p-6 space-y-4">
+          <div id="typeBList" class="space-y-4">
+            <!-- Dynamic Type B machine cards injected by JS -->
+          </div>
+          <button id="calcTypeBBtn" type="button" class="w-full py-2.5 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold btn-shadow no-print">
+            Calculate Type B Uncertainty
+          </button>
+        </div>
+      </section>
+
+      <!-- Type B Uncertainty Results -->
+      <section id="typeBResultsSection" class="app-card hidden">
+        <div class="app-card-header">
+          <h2 class="text-xl font-bold text-slate-900">Type B Uncertainty Results</h2>
+        </div>
+        <div class="p-6 overflow-x-auto">
+          <table class="w-full border-collapse text-sm min-w-[760px]">
+            <thead>
+              <tr class="bg-[#f1f5f9] border border-slate-200 text-slate-900 font-bold">
+                <th class="py-3 px-4 text-center border border-slate-200">Machine/Equipment</th>
+                <th class="py-3 px-3 text-center border border-slate-200">Value</th>
+                <th class="py-3 px-3 text-center border border-slate-200">K</th>
+                <th class="py-3 px-3 text-center border border-slate-200">Y</th>
+                <th class="py-3 px-3 text-center border border-slate-200">Z</th>
+                <th class="py-3 px-4 text-center border border-slate-200">Calculation</th>
+                <th class="py-3 px-4 text-center border border-slate-200">Type B %</th>
+              </tr>
+            </thead>
+            <tbody id="typeBResultsBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 5: Standard Uncertainties (Ux) -->
+      <section class="app-card">
+        <div class="app-card-header flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-bold text-slate-900">Standard Uncertainties (Ux)</h2>
+          <button id="addStdBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-semibold btn-shadow no-print">
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>Add Standard Uncertainty</span>
+          </button>
+        </div>
+        <div class="bg-[#f8fafc] p-6 space-y-4">
+          <div id="stdList" class="space-y-4">
+            <!-- Dynamic Standard Uncertainty blocks injected by JS -->
+          </div>
+          <button id="calcStdBtn" type="button" class="w-full py-2.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-semibold btn-shadow no-print">
+            Calculate Standard Uncertainties
+          </button>
+
+          <!-- Formula Info Block -->
+          <div class="pt-2 space-y-1 text-sm text-slate-700">
+            <p><strong class="text-slate-900">Formula:</strong> Ux = [(a / √b) × 100)] / c</p>
+            <p class="font-semibold text-slate-900">Where:</p>
+            <ul class="space-y-0.5 pl-1 text-slate-700">
+              <li>• A = Least Count of the instrument</li>
+              <li>• C = Maximum Range of the instrument</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Standard Uncertainty Results -->
+      <section id="stdResultsSection" class="app-card hidden">
+        <div class="app-card-header">
+          <h2 class="text-xl font-bold text-slate-900">Standard Uncertainty Results</h2>
+        </div>
+        <div class="p-6 overflow-x-auto">
+          <table class="w-full border-collapse text-sm min-w-[760px]">
+            <thead>
+              <tr class="bg-[#f1f5f9] border border-slate-200 text-slate-900 font-bold">
+                <th class="py-3 px-4 text-center border border-slate-200">Machine/Equipment</th>
+                <th class="py-3 px-3 text-center border border-slate-200">A</th>
+                <th class="py-3 px-3 text-center border border-slate-200">B</th>
+                <th class="py-3 px-3 text-center border border-slate-200">C</th>
+                <th class="py-3 px-4 text-center border border-slate-200">Formula &amp; Calculation</th>
+                <th class="py-3 px-4 text-center border border-slate-200">Ux %</th>
+              </tr>
+            </thead>
+            <tbody id="stdResultsBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 6: Calculate Combined Uncertainty Button -->
+      <div class="flex justify-center pt-1 no-print">
+        <button id="calcCombinedBtn" type="button" class="px-6 py-2.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-semibold btn-shadow">
+          Calculate Combined Uncertainty
+        </button>
+      </div>
+
+      <!-- Combined Uncertainty Results -->
+      <section id="combinedResultsSection" class="app-card hidden">
+        <div class="app-card-header">
+          <h2 class="text-xl font-bold text-slate-900">Combined Uncertainty Results</h2>
+        </div>
+        <div class="bg-[#f8fafc] p-6 space-y-4 text-sm text-slate-800">
+          <div class="space-y-1">
+            <p class="font-semibold text-slate-900">Combined Uncertainty Formula:</p>
+            <p class="text-slate-700">uC % = √[(uA%)² + (uB1%)² + (uB2%)² + ... + (Ux1%)² + (Ux2%)² + ...]</p>
+          </div>
+
+          <div class="space-y-1">
+            <p class="font-semibold text-slate-900">Combined Uncertainty Calculation:</p>
+            <p id="combinedCalcText" class="text-slate-700 break-words"></p>
+          </div>
+
+          <div class="space-y-1">
+            <p class="font-semibold text-slate-900">Degree of Freedom Formula:</p>
+            <p class="text-slate-700">v = [(uC%)⁴ / (uA%)⁴] × (n-1)</p>
+          </div>
+
+          <div class="space-y-1">
+            <p class="font-semibold text-slate-900">Degree of Freedom Calculation:</p>
+            <p id="dofCalcText" class="text-slate-700"></p>
+          </div>
+
+          <hr class="border-slate-200 my-4" />
+
+          <div class="space-y-4 max-w-md">
+            <div>
+              <label for="unitNameInput" class="block text-sm font-semibold text-slate-900 mb-1.5">Unit Name (e.g., mm)</label>
+              <input id="unitNameInput" type="text" placeholder="mm" class="app-input" />
+            </div>
+            <div>
+              <label for="expandedKInput" class="block text-sm font-semibold text-slate-900 mb-1.5">Expanded Uncertainty Multiplier K:</label>
+              <input id="expandedKInput" type="number" step="any" value="2" class="app-input" />
+            </div>
+            <div class="flex flex-wrap items-center gap-4 pt-1 no-print">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input id="autoSaveCloudToggle" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
+                <span>Auto-Save to Cloud</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input id="autoDownloadPdfToggle" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+                <span>Auto-Download PDF Folder</span>
+              </label>
+            </div>
+            <div class="pt-1 no-print">
+              <button id="calcExpandedBtn" type="button" class="px-5 py-2.5 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold btn-shadow">
+                Calculate Expanded Uncertainty
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 7: Expanded Uncertainty Results -->
+      <section id="expandedResultsSection" class="app-card hidden">
+        <div class="app-card-header">
+          <h2 class="text-xl font-bold text-slate-900">Expanded Uncertainty Results</h2>
+        </div>
+        <div class="bg-[#f8fafc] p-6 space-y-6">
+          <div class="bg-[#f1f5f9] border border-slate-200/80 rounded-lg p-5 space-y-2.5">
+            <p id="expandedCalcLine" class="text-sm font-semibold text-slate-800"></p>
+            <p id="expandedFinalLine" class="text-lg sm:text-xl font-bold text-slate-900"></p>
+          </div>
+
+          <!-- Centered Action Buttons -->
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1 no-print">
+            <button id="saveReportBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-regular fa-floppy-disk"></i>
+              <span>Save Report</span>
+            </button>
+            <button id="printReportBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0ea5e9] hover:bg-[#0284c7] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-print"></i>
+              <span>Print Report</span>
+            </button>
+            <button id="directPdfBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>Download PDF Folder</span>
+            </button>
+            <button id="downloadDocxBtn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#475569] hover:bg-[#334155] text-white text-sm font-semibold btn-shadow">
+              <i class="fa-solid fa-download"></i>
+              <span>Download DOCX</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Cloud History Modal -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print" aria-modal="true" role="dialog">
+    <div id="historyBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col z-10 border border-slate-200 overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-clock-rotate-left text-blue-400 text-lg"></i>
+          <div>
+            <h3 class="text-base font-bold">Saved Uncertainty Reports (History)</h3>
+            <p id="historyCloudSubtitle" class="text-xs text-slate-400">Load, print, download DOCX, or sync reports with cloud storage</p>
+          </div>
+        </div>
+        <button id="closeHistoryBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Search & Sync Toolbar -->
+      <div class="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input id="historySearchInput" type="text" placeholder="Search by Test Parameter, Sample Code, Sample No., or Date..." class="app-input pl-10" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="syncLocalToCloudBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span id="syncLocalBtnLabel">Sync Local History to Cloud</span>
+            </button>
+            <button id="openCloudFromHistoryBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+              <i class="fa-solid fa-cloud text-blue-600"></i>
+              <span>Cloud Settings</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="exportJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+              <i class="fa-solid fa-file-export text-slate-500"></i>
+              <span>Export Backup (JSON)</span>
+            </button>
+            <label for="importJsonInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+              <i class="fa-solid fa-file-import text-slate-500"></i>
+              <span>Import History (JSON)</span>
+            </label>
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+      </div>
+
+      <!-- List -->
+      <div id="historyListContainer" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f4f7fb]">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Setup & Google Sites Sync Modal -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print" aria-modal="true" role="dialog">
+    <div id="cloudBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col z-10 border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-cloud text-sky-400 text-lg"></i>
+          <div>
+            <h3 class="text-base font-bold">Cloud Storage Setup (Google Sites &amp; Standalone)</h3>
+            <p class="text-xs text-slate-400">Connect Google Sheets or your own Firebase project to sync history anywhere</p>
+          </div>
+        </div>
+        <button id="closeCloudModalBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-200 bg-slate-50 px-6 pt-3 gap-2">
+        <button id="tabSheetsBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-blue-600 text-blue-700 bg-white">
+          <i class="fa-solid fa-table mr-1.5 text-emerald-600"></i>Google Sheets Cloud (Recommended)
+        </button>
+        <button id="tabFirebaseBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+          <i class="fa-solid fa-fire mr-1.5 text-amber-500"></i>Custom Firebase Config
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-5 text-sm">
+        <!-- Active Mode Banner -->
+        <div id="cloudModeBanner" class="p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center justify-between gap-2">
+          <span id="cloudModeBannerText">Checking active cloud connection...</span>
+        </div>
+
+        <!-- Tab 1: Google Sheets Apps Script -->
+        <div id="panelSheets" class="space-y-4">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <strong>Best for Google Sites:</strong> Store all uncertainty reports directly in a Google Sheet in your Google Drive.
+            Paste your deployed Google Apps Script Web App URL below (or hardcode it in <code>GOOGLE_SCRIPT_URL</code> at the top of the script so every Google Sites visitor connects automatically).
+          </p>
+          <div>
+            <label for="sheetsUrlInput" class="block text-xs font-semibold text-slate-800 mb-1.5">Google Apps Script Web App URL</label>
+            <input id="sheetsUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="app-input" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="saveSheetsConfigBtn" type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold btn-shadow">
+              <i class="fa-solid fa-plug mr-1.5"></i>Save &amp; Connect Google Sheets
+            </button>
+            <button id="copyAppsScriptBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold btn-shadow">
+              <i class="fa-regular fa-copy mr-1.5"></i>Copy Apps Script Code
+            </button>
+            <button id="disconnectCloudBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+              Disconnect Custom Cloud
+            </button>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-xs text-slate-600 space-y-1">
+            <p class="font-semibold text-slate-800">Quick 3-Step Setup:</p>
+            <ol class="list-decimal list-inside space-y-1">
+              <li>Create a Google Sheet → click <strong>Extensions → Apps Script</strong>.</li>
+              <li>Click <strong>Copy Apps Script Code</strong> above, paste it into the editor, and click <strong>Deploy → New deployment → Web app</strong>.</li>
+              <li>Set <em>Execute as: Me</em> and <em>Who has access: Anyone</em>, then copy the Web App URL and paste it above.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Firebase Config -->
+        <div id="panelFirebase" class="hidden space-y-4">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Paste your Firebase Web App config JSON from Firebase Console (with Anonymous Auth &amp; Firestore enabled). You can also paste it into <code>CUSTOM_FIREBASE_CONFIG</code> at the top of the script before embedding in Google Sites.
+          </p>
+          <div>
+            <label for="customFirebaseInput" class="block text-xs font-semibold text-slate-800 mb-1.5">Firebase Config JSON</label>
+            <textarea id="customFirebaseInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="app-input font-mono text-xs"></textarea>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="saveFirebaseConfigBtn" type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold btn-shadow">
+              <i class="fa-solid fa-fire mr-1.5"></i>Save &amp; Connect Firebase
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Preview & PDF Fallback Modal (for strict Google Sites iframe sandboxes) -->
+  <div id="printPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print" aria-modal="true" role="dialog">
+    <div id="printPreviewBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col z-10 border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-print text-sky-400 text-lg"></i>
+          <div>
+            <h3 class="text-base font-bold">Print Preview &amp; PDF Export</h3>
+            <p class="text-xs text-slate-400">Optimized for Google Sites &amp; sandboxed browsers</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="triggerIframePrintBtn" type="button" class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold">
+            <i class="fa-solid fa-print mr-1.5"></i>Trigger Browser Print
+          </button>
+          <button id="downloadPdfBtn" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+            <i class="fa-solid fa-file-pdf mr-1.5"></i>Save as PDF
+          </button>
+          <button id="downloadPrintHtmlBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">
+            <i class="fa-solid fa-file-code mr-1.5"></i>Download HTML
+          </button>
+          <button id="closePrintPreviewBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-y-auto p-6 bg-slate-100">
+        <div id="printPreviewContent" class="bg-white shadow-md rounded-lg p-6 max-w-[800px] mx-auto border border-slate-200">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Machine Master & Calibration Certificate ZIP/PDF Importer Modal -->
+  <div id="machineMasterModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print" aria-modal="true" role="dialog">
+    <div id="machineMasterBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col z-10 border border-slate-200 overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-microscope text-emerald-400 text-lg"></i>
+          <div>
+            <h3 class="text-base font-bold">Machine Master Library &amp; Calibration Certificate ZIP/PDF Extractor</h3>
+            <p class="text-xs text-slate-400">Upload your calibration certificates ZIP folder or PDFs to auto-extract Value, K, Y, Z, Least Count (A), B &amp; Max Range (C)</p>
+          </div>
+        </div>
+        <button id="closeMachineMasterBtn" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- ZIP/PDF Upload Dropzone + Controls -->
+      <div class="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+        <div id="certDropzone" class="border-2 border-dashed border-emerald-400 bg-emerald-50/60 hover:bg-emerald-50 rounded-xl p-4 text-center transition cursor-pointer">
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <i class="fa-solid fa-file-zipper text-emerald-600 text-2xl"></i>
+            <div class="text-left">
+              <p class="text-sm font-bold text-slate-800">Drop your Calibration Certificates ZIP or PDF files here</p>
+              <p class="text-xs text-slate-600">Supports folders like <code>PLANET ANALYSIS PVT. LTD--PDF--34(C)...zip</code> — 100% processed locally in your browser</p>
+            </div>
+            <label for="certFileInput" class="cursor-pointer px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold btn-shadow">
+              <i class="fa-solid fa-upload mr-1.5"></i>Browse ZIP / PDFs
+            </label>
+            <input id="certFileInput" type="file" accept=".zip,.pdf,application/zip,application/pdf" multiple class="hidden" />
+          </div>
+          <!-- Progress Bar -->
+          <div id="certProgressWrap" class="hidden mt-3 max-w-md mx-auto">
+            <div class="flex items-center justify-between text-xs font-semibold text-emerald-800 mb-1">
+              <span id="certProgressText">Extracting certificates...</span>
+              <span id="certProgressPct">0%</span>
+            </div>
+            <div class="w-full h-2 bg-emerald-200 rounded-full overflow-hidden">
+              <div id="certProgressBar" class="h-full bg-emerald-600 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="relative flex-1 min-w-[220px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="machineSearchInput" type="text" placeholder="Search machine name, certificate no., or parameter..." class="app-input pl-9 py-2 text-xs" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="addManualMachineBtn" type="button" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+              <i class="fa-solid fa-plus mr-1"></i>Add Machine
+            </button>
+            <button id="exportMachinesJsonBtn" type="button" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold">
+              <i class="fa-solid fa-file-export mr-1"></i>Export JSON
+            </button>
+            <label for="importMachinesJsonInput" class="cursor-pointer px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold">
+              <i class="fa-solid fa-file-import mr-1"></i>Import JSON
+            </label>
+            <input id="importMachinesJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            <button id="clearAllMachinesBtn" type="button" class="px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+              <i class="fa-solid fa-trash-can mr-1"></i>Clear All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable Machine Master Table -->
+      <div class="flex-1 overflow-auto p-4 bg-[#f4f7fb]">
+        <div class="bg-white rounded-lg border border-slate-200 overflow-x-auto">
+          <table class="w-full border-collapse text-xs min-w-[980px]">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+                <th class="py-2.5 px-2 text-left border-r border-slate-200">Machine / Equipment Name</th>
+                <th class="py-2.5 px-2 text-left border-r border-slate-200 w-36">Cert No.</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-20">Value</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-16">K</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-20">Y</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-20">Z</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-20">A (L.C.)</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-16">B</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-24">C (Range)</th>
+                <th class="py-2.5 px-2 text-center border-r border-slate-200 w-16">Unit</th>
+                <th class="py-2.5 px-2 text-center w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="machineMasterTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Delete Confirmation Modal (No browser confirm()) -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 no-print" aria-modal="true" role="dialog">
+    <div class="fixed inset-0 bg-slate-900/60"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 z-10 border border-slate-200">
+      <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+        <i class="fa-solid fa-trash-can text-lg"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900 text-center">Delete Saved Report?</h3>
+      <p id="deleteModalDesc" class="text-sm text-slate-600 text-center mt-1.5">
+        Are you sure you want to permanently remove this report from cloud storage?
+      </p>
+      <div class="mt-6 flex items-center justify-center gap-3">
+        <button id="cancelDeleteBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Cancel
+        </button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white btn-shadow">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Application Script -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 0. GOOGLE SITES / STANDALONE CLOUD CONFIGURATION (OPTIONAL HARDCODE)
+    // =========================================================================
+    // Paste your deployed Google Apps Script Web App URL here before embedding
+    // in Google Sites so EVERY visitor connects to your Google Sheet automatically:
+    const GOOGLE_SCRIPT_URL = "";
+
+    // OR paste your own Firebase Web Config object here for Google Sites hosting:
+    const CUSTOM_FIREBASE_CONFIG = null;
+
+    const LOCAL_HISTORY_KEY = 'mu_calc_history_v1';
+    const LS_SHEETS_URL_KEY = 'mu_calc_sheets_url_v1';
+    const LS_FIREBASE_CFG_KEY = 'mu_calc_firebase_cfg_v1';
+    const MACHINE_MASTER_KEY = 'mu_calc_machine_master_v1';
+
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const DEFAULT_SAMPLE_MACHINES = [
+      { id: 'm_sample_1', name: 'Analytical Balance (220g)', certNo: 'SAMPLE-01', value: '0.0005', k: '2', y: '100', z: '', a: '0.0001', b: '12', c: '220', unit: 'g' },
+      { id: 'm_sample_2', name: 'Digital Vernier Caliper (150mm)', certNo: 'SAMPLE-02', value: '0.02', k: '2', y: '100', z: '', a: '0.01', b: '12', c: '150', unit: 'mm' },
+      { id: 'm_sample_3', name: 'Hot Air Oven (250°C)', certNo: 'SAMPLE-03', value: '1.2', k: '2', y: '100', z: '', a: '0.1', b: '12', c: '250', unit: '°C' },
+      { id: 'm_sample_4', name: 'Micropipette (1000 µL)', certNo: 'SAMPLE-04', value: '3.5', k: '2', y: '1000', z: '', a: '1', b: '12', c: '1000', unit: 'µL' }
+    ];
+
+    let machineMaster = [];
+    let autoCalcEnabled = true;
+    let localFolderHandle = null;
+
+    // =========================================================================
+    // 1. STATE MANAGEMENT
+    // =========================================================================
+    const state = {
+      measurements: ['', '', '', '', ''],
+      typeA: null, // { values, n, mean, stdDev, uA, variety, manualUaPercent, uAPercent }
+      typeBItems: [
+        { name: 'Machine 1', value: '', k: '2', y: '', z: '' }
+      ],
+      typeBResults: [],
+      stdItems: [
+        { name: 'Standard 1', a: '', b: '', c: '' }
+      ],
+      stdResults: [],
+      combined: null, // { uCPercent, dof, termsText }
+      expanded: null  // { k, unit, U, mean }
+    };
+
+    // Cloud & History State
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudMode = 'local'; // 'canvas_firebase' | 'custom_firebase' | 'google_sheets' | 'local'
+    let activeSheetsUrl = '';
+    let unsubscribeFirestore = null;
+    let savedReports = [];
+    let cloudReportIds = new Set();
+    let pendingDeleteId = null;
+    let currentPrintReportData = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'measurement-uncertainty-app';
+
+    // =========================================================================
+    // 2. DOM REFERENCES
+    // =========================================================================
+    const el = {
+      testParameter: document.getElementById('testParameter'),
+      sampleCodeNo: document.getElementById('sampleCodeNo'),
+      sampleNo: document.getElementById('sampleNo'),
+      testDate: document.getElementById('testDate'),
+
+      measurementGrid: document.getElementById('measurementGrid'),
+      addEntryBtn: document.getElementById('addEntryBtn'),
+      removeEntryBtn: document.getElementById('removeEntryBtn'),
+      calcTypeABtn: document.getElementById('calcTypeABtn'),
+
+      typeAResultsSection: document.getElementById('typeAResultsSection'),
+      meanCalcText: document.getElementById('meanCalcText'),
+      stdDevCalcText: document.getElementById('stdDevCalcText'),
+      uACalcText: document.getElementById('uACalcText'),
+      typeAVarietySelect: document.getElementById('typeAVarietySelect'),
+      nonPercentDisplay: document.getElementById('nonPercentDisplay'),
+      nonPercentCalcText: document.getElementById('nonPercentCalcText'),
+      manualUaPercentBox: document.getElementById('manualUaPercentBox'),
+      manualUaPercentInput: document.getElementById('manualUaPercentInput'),
+      confirmProceedBtn: document.getElementById('confirmProceedBtn'),
+
+      postTypeAContainer: document.getElementById('postTypeAContainer'),
+
+      addTypeBBtn: document.getElementById('addTypeBBtn'),
+      typeBList: document.getElementById('typeBList'),
+      calcTypeBBtn: document.getElementById('calcTypeBBtn'),
+      typeBResultsSection: document.getElementById('typeBResultsSection'),
+      typeBResultsBody: document.getElementById('typeBResultsBody'),
+
+      addStdBtn: document.getElementById('addStdBtn'),
+      stdList: document.getElementById('stdList'),
+      calcStdBtn: document.getElementById('calcStdBtn'),
+      stdResultsSection: document.getElementById('stdResultsSection'),
+      stdResultsBody: document.getElementById('stdResultsBody'),
+
+      calcCombinedBtn: document.getElementById('calcCombinedBtn'),
+      combinedResultsSection: document.getElementById('combinedResultsSection'),
+      combinedCalcText: document.getElementById('combinedCalcText'),
+      dofCalcText: document.getElementById('dofCalcText'),
+      unitNameInput: document.getElementById('unitNameInput'),
+      expandedKInput: document.getElementById('expandedKInput'),
+      autoSaveCloudToggle: document.getElementById('autoSaveCloudToggle'),
+      autoDownloadPdfToggle: document.getElementById('autoDownloadPdfToggle'),
+      calcExpandedBtn: document.getElementById('calcExpandedBtn'),
+
+      expandedResultsSection: document.getElementById('expandedResultsSection'),
+      expandedCalcLine: document.getElementById('expandedCalcLine'),
+      expandedFinalLine: document.getElementById('expandedFinalLine'),
+      saveReportBtn: document.getElementById('saveReportBtn'),
+      printReportBtn: document.getElementById('printReportBtn'),
+      directPdfBtn: document.getElementById('directPdfBtn'),
+      downloadDocxBtn: document.getElementById('downloadDocxBtn'),
+
+      viewHistoryBtn: document.getElementById('viewHistoryBtn'),
+      historyCountBadge: document.getElementById('historyCountBadge'),
+      machineMasterBtn: document.getElementById('machineMasterBtn'),
+      machineCountBadge: document.getElementById('machineCountBadge'),
+      selectLocalFolderBtn: document.getElementById('selectLocalFolderBtn'),
+      localFolderIcon: document.getElementById('localFolderIcon'),
+      localFolderLabel: document.getElementById('localFolderLabel'),
+      cloudSettingsBtn: document.getElementById('cloudSettingsBtn'),
+      cloudStatusDot: document.getElementById('cloudStatusDot'),
+      cloudStatusText: document.getElementById('cloudStatusText'),
+
+      autoCalcToggle: document.getElementById('autoCalcToggle'),
+      quickMachineSelect: document.getElementById('quickMachineSelect'),
+      addSelectedMachineBtn: document.getElementById('addSelectedMachineBtn'),
+      openZipImportQuickBtn: document.getElementById('openZipImportQuickBtn'),
+      selectedMachinesSummary: document.getElementById('selectedMachinesSummary'),
+
+      machineMasterModal: document.getElementById('machineMasterModal'),
+      machineMasterBackdrop: document.getElementById('machineMasterBackdrop'),
+      closeMachineMasterBtn: document.getElementById('closeMachineMasterBtn'),
+      certDropzone: document.getElementById('certDropzone'),
+      certFileInput: document.getElementById('certFileInput'),
+      certProgressWrap: document.getElementById('certProgressWrap'),
+      certProgressText: document.getElementById('certProgressText'),
+      certProgressPct: document.getElementById('certProgressPct'),
+      certProgressBar: document.getElementById('certProgressBar'),
+      machineSearchInput: document.getElementById('machineSearchInput'),
+      addManualMachineBtn: document.getElementById('addManualMachineBtn'),
+      exportMachinesJsonBtn: document.getElementById('exportMachinesJsonBtn'),
+      importMachinesJsonInput: document.getElementById('importMachinesJsonInput'),
+      clearAllMachinesBtn: document.getElementById('clearAllMachinesBtn'),
+      machineMasterTableBody: document.getElementById('machineMasterTableBody'),
+
+      historyModal: document.getElementById('historyModal'),
+      historyBackdrop: document.getElementById('historyBackdrop'),
+      closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+      historyCloudSubtitle: document.getElementById('historyCloudSubtitle'),
+      historySearchInput: document.getElementById('historySearchInput'),
+      syncLocalToCloudBtn: document.getElementById('syncLocalToCloudBtn'),
+      syncLocalBtnLabel: document.getElementById('syncLocalBtnLabel'),
+      openCloudFromHistoryBtn: document.getElementById('openCloudFromHistoryBtn'),
+      exportJsonBtn: document.getElementById('exportJsonBtn'),
+      importJsonInput: document.getElementById('importJsonInput'),
+      historyListContainer: document.getElementById('historyListContainer'),
+
+      cloudModal: document.getElementById('cloudModal'),
+      cloudBackdrop: document.getElementById('cloudBackdrop'),
+      closeCloudModalBtn: document.getElementById('closeCloudModalBtn'),
+      tabSheetsBtn: document.getElementById('tabSheetsBtn'),
+      tabFirebaseBtn: document.getElementById('tabFirebaseBtn'),
+      panelSheets: document.getElementById('panelSheets'),
+      panelFirebase: document.getElementById('panelFirebase'),
+      cloudModeBannerText: document.getElementById('cloudModeBannerText'),
+      sheetsUrlInput: document.getElementById('sheetsUrlInput'),
+      saveSheetsConfigBtn: document.getElementById('saveSheetsConfigBtn'),
+      copyAppsScriptBtn: document.getElementById('copyAppsScriptBtn'),
+      disconnectCloudBtn: document.getElementById('disconnectCloudBtn'),
+      customFirebaseInput: document.getElementById('customFirebaseInput'),
+      saveFirebaseConfigBtn: document.getElementById('saveFirebaseConfigBtn'),
+
+      printPreviewModal: document.getElementById('printPreviewModal'),
+      printPreviewBackdrop: document.getElementById('printPreviewBackdrop'),
+      closePrintPreviewBtn: document.getElementById('closePrintPreviewBtn'),
+      triggerIframePrintBtn: document.getElementById('triggerIframePrintBtn'),
+      downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+      downloadPrintHtmlBtn: document.getElementById('downloadPrintHtmlBtn'),
+      printPreviewContent: document.getElementById('printPreviewContent'),
+
+      deleteModal: document.getElementById('deleteModal'),
+      deleteModalDesc: document.getElementById('deleteModalDesc'),
+      cancelDeleteBtn: document.getElementById('cancelDeleteBtn'),
+      confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // =========================================================================
+    // 3. UTILITY & TOAST HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr) return '-';
+      const parts = String(dateStr).split('-');
+      if (parts.length === 3) {
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      return dateStr;
+    }
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-red-600 text-white border-red-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg border text-sm font-medium transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHtml(message)}</span>`;
+      el.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. MEASUREMENT VALUES & TYPE A UNCERTAINTY
+    // =========================================================================
+    function renderMeasurementInputs() {
+      el.measurementGrid.innerHTML = state.measurements.map((val, idx) => `
+        <div>
+          <label for="mVal_${idx}" class="block text-sm font-semibold text-slate-800 mb-1.5">Value ${idx + 1}</label>
+          <input
+            id="mVal_${idx}"
+            type="number"
+            step="any"
+            data-m-idx="${idx}"
+            value="${escapeHtml(val)}"
+            placeholder="Value ${idx + 1}"
+            class="app-input"
+          />
+        </div>
+      `).join('');
+    }
+
+    function updateTypeAVarietyUI() {
+      if (!state.typeA) return;
+      const variety = el.typeAVarietySelect.value;
+      state.typeA.variety = variety;
+
+      if (variety === 'percent') {
+        el.nonPercentDisplay.classList.add('hidden');
+        el.manualUaPercentBox.classList.add('hidden');
+        state.typeA.uAPercent = state.typeA.uA;
+      } else if (variety === 'non_percent') {
+        el.manualUaPercentBox.classList.add('hidden');
+        const pct = state.typeA.mean !== 0 ? (state.typeA.uA / state.typeA.mean) * 100 : 0;
+        state.typeA.uAPercent = pct;
+        el.nonPercentCalcText.textContent = `uA% = (uₐ / μ) × 100 = (${state.typeA.uA.toFixed(4)} / ${state.typeA.mean.toFixed(4)}) × 100 = ${pct.toFixed(4)} %`;
+        el.nonPercentDisplay.classList.remove('hidden');
+      } else {
+        el.nonPercentDisplay.classList.add('hidden');
+        el.manualUaPercentBox.classList.remove('hidden');
+        const manualVal = parseFloat(el.manualUaPercentInput.value);
+        state.typeA.manualUaPercent = isNaN(manualVal) ? '' : manualVal;
+        state.typeA.uAPercent = isNaN(manualVal) ? 0 : manualVal;
+      }
+    }
+
+    function calculateTypeA(silent = false) {
+      const numericValues = state.measurements
+        .map(v => String(v).trim())
+        .filter(v => v !== '')
+        .map(Number)
+        .filter(v => !isNaN(v));
+
+      if (numericValues.length < 3) {
+        if (!silent) showToast('Please enter at least 3 valid numeric measurement values.', 'warning');
+        return;
+      }
+
+      const n = numericValues.length;
+      const sum = numericValues.reduce((acc, v) => acc + v, 0);
+      const mean = sum / n;
+      const sumSqDiff = numericValues.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
+      const stdDev = Math.sqrt(sumSqDiff / (n - 1));
+      const uA = stdDev / Math.sqrt(n);
+
+      state.typeA = {
+        values: numericValues,
+        n,
+        mean,
+        stdDev,
+        uA,
+        variety: el.typeAVarietySelect.value || 'percent',
+        manualUaPercent: el.manualUaPercentInput.value,
+        uAPercent: uA
+      };
+
+      const meanTerms = numericValues.map(v => v.toFixed(3)).join(' + ');
+      el.meanCalcText.textContent = `μ = ( ${meanTerms} ) / ${n} = ${mean.toFixed(4)}`;
+
+      const sdTerms = numericValues.map(v => `(${v.toFixed(4)} - ${mean.toFixed(4)})²`).join(' + ');
+      el.stdDevCalcText.textContent = `s = √{ ${sdTerms} / ${n - 1} } = ${stdDev.toFixed(4)}`;
+
+      el.uACalcText.textContent = `uₐ = s / √(n) = ${stdDev.toFixed(4)} / √(${n}) = ${uA.toFixed(4)}`;
+
+      updateTypeAVarietyUI();
+      el.typeAResultsSection.classList.remove('hidden');
+
+      if (!silent) {
+        el.typeAResultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 5. TYPE B UNCERTAINTIES
+    // =========================================================================
+    function getMachineOptionsHtml(selectedName = '') {
+      const opts = machineMaster.map(m => {
+        const label = m.certNo ? `${m.name} (${m.certNo})` : m.name;
+        const sel = m.name === selectedName ? 'selected' : '';
+        return `<option value="${escapeHtml(m.id)}" ${sel}>${escapeHtml(label)}</option>`;
+      }).join('');
+      return `<option value="">⚡ Auto-fill from Machine Master...</option>${opts}`;
+    }
+
+    function renderTypeBItems() {
+      if (state.typeBItems.length === 0) {
+        el.typeBList.innerHTML = `<p class="text-sm text-slate-500 text-center py-4">No Type B machines added. Click "+ Add Type B" or select a machine above.</p>`;
+        return;
+      }
+
+      el.typeBList.innerHTML = state.typeBItems.map((item, idx) => `
+        <div data-tb-idx="${idx}" class="bg-white rounded-lg border border-slate-200 p-4 space-y-3 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="tb-title-label text-sm font-semibold text-slate-800">${escapeHtml(item.name || `Machine ${idx + 1}`)}</span>
+            <div class="flex items-center gap-2 no-print">
+              <select data-tb-preset="${idx}" class="text-xs border border-emerald-300 bg-emerald-50/70 text-emerald-900 rounded-lg px-2.5 py-1.5 font-medium cursor-pointer max-w-[240px]">
+                ${getMachineOptionsHtml(item.name)}
+              </select>
+              <button type="button" data-tb-remove="${idx}" title="Remove machine" class="w-8 h-8 rounded-lg bg-[#ef4444] hover:bg-[#dc2626] text-white flex items-center justify-center btn-shadow">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Machine/Equipment Name</label>
+              <input type="text" data-tb-field="name" value="${escapeHtml(item.name)}" placeholder="Machine ${idx + 1}" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Value</label>
+              <input type="number" step="any" data-tb-field="value" value="${escapeHtml(item.value)}" placeholder="e.g., 100" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">K</label>
+              <input type="number" step="any" data-tb-field="k" value="${escapeHtml(item.k)}" placeholder="e.g., 2" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Y (optional)</label>
+              <input type="number" step="any" data-tb-field="y" value="${escapeHtml(item.y)}" placeholder="Optional" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Z (optional)</label>
+              <input type="number" step="any" data-tb-field="z" value="${escapeHtml(item.z)}" placeholder="Optional" class="app-input" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function calculateTypeB(silent = false) {
+      const results = [];
+      for (let i = 0; i < state.typeBItems.length; i++) {
+        const item = state.typeBItems[i];
+        const val = parseFloat(item.value);
+        const k = parseFloat(item.k);
+        if (isNaN(val) || isNaN(k) || k === 0) continue;
+
+        const yStr = String(item.y ?? '').trim();
+        const zStr = String(item.z ?? '').trim();
+        const y = yStr !== '' ? parseFloat(yStr) : null;
+        const z = zStr !== '' ? parseFloat(zStr) : null;
+
+        const uB = val / k;
+        let pct = uB;
+        let calcStr = `uB = ${val} / ${k} = ${uB.toFixed(4)} %`;
+
+        if (y !== null && !isNaN(y) && y !== 0 && z !== null && !isNaN(z) && z !== 0) {
+          pct = (uB * 100) / (y * z);
+          calcStr = `uB = ${val} / ${k} = ${uB.toFixed(4)}; % = (uB × 100) / (Y × Z) = (${uB.toFixed(4)} × 100) / (${y} × ${z}) = ${pct.toFixed(4)} %`;
+        } else if (y !== null && !isNaN(y) && y !== 0) {
+          pct = (uB * 100) / y;
+          calcStr = `uB = ${val} / ${k} = ${uB.toFixed(4)}; % = (uB × 100) / Y = (${uB.toFixed(4)} × 100) / ${y} = ${pct.toFixed(4)} %`;
+        } else if (z !== null && !isNaN(z) && z !== 0) {
+          pct = (uB * 100) / z;
+          calcStr = `uB = ${val} / ${k} = ${uB.toFixed(4)}; % = (uB × 100) / Z = (${uB.toFixed(4)} × 100) / ${z} = ${pct.toFixed(4)} %`;
+        }
+
+        results.push({
+          name: item.name || `Machine ${i + 1}`,
+          value: val,
+          k,
+          y: y !== null && !isNaN(y) ? y : '-',
+          z: z !== null && !isNaN(z) ? z : '-',
+          uB,
+          pct,
+          calcStr
+        });
+      }
+
+      state.typeBResults = results;
+
+      if (results.length === 0) {
+        el.typeBResultsSection.classList.add('hidden');
+        if (!silent) showToast('Please enter valid Value and non-zero K for at least one Type B entry.', 'warning');
+        return;
+      }
+
+      el.typeBResultsBody.innerHTML = results.map(r => `
+        <tr class="border border-slate-200 hover:bg-slate-50/70">
+          <td class="py-3 px-4 text-center border border-slate-200 font-medium text-slate-800">${escapeHtml(r.name)}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.value}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.k}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.y}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.z}</td>
+          <td class="py-3 px-4 text-left border border-slate-200 text-xs text-slate-700">${escapeHtml(r.calcStr)}</td>
+          <td class="py-3 px-4 text-center border border-slate-200 font-semibold text-slate-900">${r.pct.toFixed(4)} %</td>
+        </tr>
+      `).join('');
+
+      el.typeBResultsSection.classList.remove('hidden');
+      if (!silent) {
+        el.typeBResultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 6. STANDARD UNCERTAINTIES (Ux)
+    // =========================================================================
+    function renderStdItems() {
+      if (state.stdItems.length === 0) {
+        el.stdList.innerHTML = `<p class="text-sm text-slate-500 text-center py-4">No Standard Uncertainties added. Click "+ Add Standard Uncertainty" or select a machine above.</p>`;
+        return;
+      }
+
+      el.stdList.innerHTML = state.stdItems.map((item, idx) => `
+        <div data-std-idx="${idx}" class="bg-white rounded-lg border border-slate-200 p-4 space-y-3 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="std-title-label text-sm font-semibold text-slate-800">${escapeHtml(item.name || `Standard ${idx + 1}`)}</span>
+            <div class="flex items-center gap-2 no-print">
+              <select data-std-preset="${idx}" class="text-xs border border-emerald-300 bg-emerald-50/70 text-emerald-900 rounded-lg px-2.5 py-1.5 font-medium cursor-pointer max-w-[240px]">
+                ${getMachineOptionsHtml(item.name)}
+              </select>
+              <button type="button" data-std-remove="${idx}" title="Remove standard uncertainty" class="w-8 h-8 rounded-lg bg-[#ef4444] hover:bg-[#dc2626] text-white flex items-center justify-center btn-shadow">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Machine/Equipment Name</label>
+              <input type="text" data-std-field="name" value="${escapeHtml(item.name)}" placeholder="Standard ${idx + 1}" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">A (Least Count)</label>
+              <input type="number" step="any" data-std-field="a" value="${escapeHtml(item.a)}" placeholder="e.g., 0.01" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">B</label>
+              <input type="number" step="any" data-std-field="b" value="${escapeHtml(item.b)}" placeholder="e.g., 10" class="app-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">C (Maximum Range of Instrument)</label>
+              <input type="number" step="any" data-std-field="c" value="${escapeHtml(item.c)}" placeholder="e.g., 100" class="app-input" />
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function calculateStandardUncertainties(silent = false) {
+      const results = [];
+      for (let i = 0; i < state.stdItems.length; i++) {
+        const item = state.stdItems[i];
+        const a = parseFloat(item.a);
+        const b = parseFloat(item.b);
+        const c = parseFloat(item.c);
+        if (isNaN(a) || isNaN(b) || b <= 0 || isNaN(c) || c === 0) continue;
+
+        const ux = ((a / Math.sqrt(b)) * 100) / c;
+        const calcLine1 = 'Ux = [(a / √b) × 100)] / c';
+        const calcLine2 = `Ux = {[(${a} / √${b}) × 100]} / ${c} = ${ux.toFixed(6)}`;
+
+        results.push({
+          name: item.name || `Standard ${i + 1}`,
+          a,
+          b,
+          c,
+          ux,
+          calcLine1,
+          calcLine2
+        });
+      }
+
+      state.stdResults = results;
+
+      if (results.length === 0) {
+        el.stdResultsSection.classList.add('hidden');
+        if (!silent) showToast('Please enter valid A, B (> 0), and C (≠ 0) values.', 'warning');
+        return;
+      }
+
+      el.stdResultsBody.innerHTML = results.map(r => `
+        <tr class="border border-slate-200 hover:bg-slate-50/70">
+          <td class="py-3 px-4 text-center border border-slate-200 font-medium text-slate-800">${escapeHtml(r.name)}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.a}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.b}</td>
+          <td class="py-3 px-3 text-center border border-slate-200">${r.c}</td>
+          <td class="py-3 px-4 text-left border border-slate-200 text-xs text-slate-700 leading-relaxed">
+            <div>${escapeHtml(r.calcLine1)}</div>
+            <div>${escapeHtml(r.calcLine2)}</div>
+          </td>
+          <td class="py-3 px-4 text-center border border-slate-200 font-semibold text-slate-900">${r.ux.toFixed(6)} %</td>
+        </tr>
+      `).join('');
+
+      el.stdResultsSection.classList.remove('hidden');
+      if (!silent) {
+        el.stdResultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 7. COMBINED UNCERTAINTY & DEGREE OF FREEDOM
+    // =========================================================================
+    function calculateCombined(silent = false) {
+      if (!state.typeA) {
+        if (!silent) showToast('Please calculate Type A Uncertainty first.', 'warning');
+        return;
+      }
+
+      updateTypeAVarietyUI();
+      const uAPct = state.typeA.uAPercent;
+      let sumSquares = Math.pow(uAPct, 2);
+      const terms = [`(uA%)² = (${uAPct.toFixed(4)})²`];
+
+      state.typeBResults.forEach((r, idx) => {
+        sumSquares += Math.pow(r.pct, 2);
+        terms.push(`(uB${idx + 1}%)² = (${r.pct.toFixed(4)})²`);
+      });
+
+      state.stdResults.forEach((r, idx) => {
+        sumSquares += Math.pow(r.ux, 2);
+        terms.push(`(Ux${idx + 1}%)² = (${r.ux.toFixed(6)})²`);
+      });
+
+      const uC = Math.sqrt(sumSquares);
+      const termsText = terms.join(' + ');
+
+      let dofVal = '∞';
+      let dofText = '';
+      if (uAPct > 0) {
+        const rawDof = (Math.pow(uC, 4) / Math.pow(uAPct, 4)) * (state.typeA.n - 1);
+        dofVal = Math.round(rawDof);
+        dofText = `v = [(${uC.toFixed(4)})⁴ / (${uAPct.toFixed(4)})⁴] × (${state.typeA.n}-1) = ${dofVal}`;
+      } else {
+        dofText = `v = ∞ (uA% = 0)`;
+      }
+
+      state.combined = {
+        uC,
+        uCPercent: uC,
+        dof: String(dofVal),
+        termsText
+      };
+
+      el.combinedCalcText.innerHTML = `uC % = √( ${escapeHtml(termsText)} ) = <strong class="text-slate-900">${uC.toFixed(4)} %</strong>`;
+      el.dofCalcText.textContent = dofText;
+
+      el.combinedResultsSection.classList.remove('hidden');
+      if (!silent) {
+        el.combinedResultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 8. EXPANDED UNCERTAINTY
+    // =========================================================================
+    function calculateExpanded(silent = false) {
+      if (!state.combined || !state.typeA) {
+        if (!silent) showToast('Please calculate Combined Uncertainty first.', 'warning');
+        return;
+      }
+
+      const k = parseFloat(el.expandedKInput.value);
+      if (isNaN(k) || k <= 0) {
+        if (!silent) showToast('Please enter a valid positive Expanded Uncertainty Multiplier K.', 'warning');
+        return;
+      }
+
+      const unit = el.unitNameInput.value.trim();
+      const U = k * state.combined.uC;
+      const mean = state.typeA.mean;
+
+      state.expanded = { k, unit, U, mean };
+
+      el.expandedCalcLine.textContent = `U = K × uC% = ${k} × ${state.combined.uC.toFixed(4)}% = ${U.toFixed(4)} %`;
+      el.expandedFinalLine.textContent = `(± ${U.toFixed(4)} % @ ${mean.toFixed(4)}${unit ? ' ' + unit : ''} )`;
+
+      el.expandedResultsSection.classList.remove('hidden');
+      if (!silent) {
+        el.expandedResultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 9. MACHINE MASTER LIBRARY, ZIP/PDF EXTRACTOR & AUTO-CALC ENGINE
+    // =========================================================================
+    function loadMachineMaster() {
+      try {
+        const raw = safeGetLS(MACHINE_MASTER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            machineMaster = parsed;
+            refreshMachineUI();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load machine master:', e);
+      }
+      machineMaster = DEFAULT_SAMPLE_MACHINES.map(m => ({ ...m }));
+      saveMachineMaster();
+      refreshMachineUI();
+    }
+
+    function saveMachineMaster() {
+      safeSetLS(MACHINE_MASTER_KEY, JSON.stringify(machineMaster));
+      refreshMachineUI();
+    }
+
+    function refreshMachineUI() {
+      el.machineCountBadge.textContent = machineMaster.length;
+      const optionsHtml = `<option value="">-- Select a Machine to Auto-Fill (${machineMaster.length} available) --</option>` +
+        machineMaster.map(m => {
+          const certTag = m.certNo ? ` [${m.certNo}]` : '';
+          const metaTag = ` (Val:${m.value || '-'}, K:${m.k || '2'}, L.C.:${m.a || '-'}, Range:${m.c || '-'})`;
+          return `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name + certTag + metaTag)}</option>`;
+        }).join('');
+      el.quickMachineSelect.innerHTML = optionsHtml;
+      renderMachineMasterTable();
+      renderTypeBItems();
+      renderStdItems();
+    }
+
+    function renderMachineMasterTable() {
+      const q = (el.machineSearchInput.value || '').trim().toLowerCase();
+      const filtered = machineMaster.filter(m => {
+        if (!q) return true;
+        return (m.name || '').toLowerCase().includes(q) ||
+               (m.certNo || '').toLowerCase().includes(q) ||
+               (m.unit || '').toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        el.machineMasterTableBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="py-10 text-center text-slate-400">
+              No machines found. Drop your calibration certificates ZIP/PDFs above or click "Add Machine".
+            </td>
+          </tr>`;
+        return;
+      }
+
+      el.machineMasterTableBody.innerHTML = filtered.map(m => `
+        <tr data-mm-id="${escapeHtml(m.id)}" class="border-b border-slate-200 hover:bg-slate-50">
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="name" value="${escapeHtml(m.name)}" class="w-full px-2 py-1 border border-slate-200 rounded text-xs font-medium" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="certNo" value="${escapeHtml(m.certNo)}" class="w-full px-2 py-1 border border-slate-200 rounded text-xs font-mono" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="value" value="${escapeHtml(m.value)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="k" value="${escapeHtml(m.k)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="y" value="${escapeHtml(m.y)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="z" value="${escapeHtml(m.z)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="a" value="${escapeHtml(m.a)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="b" value="${escapeHtml(m.b)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="c" value="${escapeHtml(m.c)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 border-r border-slate-200"><input type="text" data-mm-field="unit" value="${escapeHtml(m.unit)}" class="w-full px-1.5 py-1 border border-slate-200 rounded text-xs text-center" /></td>
+          <td class="p-1.5 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <button type="button" data-mm-use="${escapeHtml(m.id)}" title="Use this machine now" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Use</button>
+              <button type="button" data-mm-del="${escapeHtml(m.id)}" title="Delete" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function applyMachineToCalculator(machine, replaceEmptyDefaults = true) {
+      if (!machine) return;
+
+      // Prevent accidental duplicate addition of the exact same machine
+      const alreadyAdded = state.typeBItems.some(
+        i => i.name === machine.name && String(i.value).trim() !== ''
+      );
+      if (alreadyAdded) {
+        showToast(`"${machine.name}" is already selected in this test.`, 'info');
+        return;
+      }
+
+      // 1. Populate Type B (replace first blank default row, or append)
+      const firstTb = state.typeBItems[0];
+      const isTbBlank = replaceEmptyDefaults && state.typeBItems.length === 1 && firstTb && String(firstTb.value).trim() === '';
+      const tbEntry = {
+        name: machine.name || 'Machine',
+        value: machine.value ?? '',
+        k: machine.k || '2',
+        y: machine.y ?? '',
+        z: machine.z ?? ''
+      };
+      if (isTbBlank) {
+        state.typeBItems[0] = tbEntry;
+      } else {
+        state.typeBItems.push(tbEntry);
+      }
+
+      // 2. Populate Standard Uncertainty (Ux) if A or C is present
+      const firstStd = state.stdItems[0];
+      const isStdBlank = replaceEmptyDefaults && state.stdItems.length === 1 && firstStd && String(firstStd.a).trim() === '' && String(firstStd.c).trim() === '';
+      const stdEntry = {
+        name: machine.name || 'Standard',
+        a: machine.a ?? '',
+        b: machine.b || '12',
+        c: machine.c ?? ''
+      };
+      if (isStdBlank) {
+        state.stdItems[0] = stdEntry;
+      } else if (machine.a || machine.c) {
+        state.stdItems.push(stdEntry);
+      }
+
+      // 3. Set Unit Name if available & empty
+      if (machine.unit && !el.unitNameInput.value.trim()) {
+        el.unitNameInput.value = machine.unit;
+      }
+
+      // Reveal Post-Type-A container so user immediately sees auto-filled Type B & Standard Ux
+      el.postTypeAContainer.classList.remove('hidden');
+      renderTypeBItems();
+      renderStdItems();
+      updateSelectedMachinesSummary();
+
+      if (autoCalcEnabled) {
+        runFullAutoCalculate();
+      } else {
+        calculateTypeB(true);
+        calculateStandardUncertainties(true);
+      }
+      showToast(`Auto-filled "${machine.name}" (Type B & Standard Uncertainty)!`, 'success');
+    }
+
+    function deselectMachineByName(machineName) {
+      state.typeBItems = state.typeBItems.filter(i => i.name !== machineName);
+      state.stdItems = state.stdItems.filter(i => i.name !== machineName);
+
+      if (state.typeBItems.length === 0) {
+        state.typeBItems = [{ name: 'Machine 1', value: '', k: '2', y: '', z: '' }];
+      }
+      if (state.stdItems.length === 0) {
+        state.stdItems = [{ name: 'Standard 1', a: '', b: '', c: '' }];
+      }
+
+      renderTypeBItems();
+      renderStdItems();
+      updateSelectedMachinesSummary();
+      runFullAutoCalculate();
+      showToast(`Deselected "${machineName}".`, 'info');
+    }
+
+    function deselectAllMachines() {
+      state.typeBItems = [{ name: 'Machine 1', value: '', k: '2', y: '', z: '' }];
+      state.stdItems = [{ name: 'Standard 1', a: '', b: '', c: '' }];
+      state.typeBResults = [];
+      state.stdResults = [];
+      el.typeBResultsSection.classList.add('hidden');
+      el.stdResultsSection.classList.add('hidden');
+      el.quickMachineSelect.value = '';
+
+      renderTypeBItems();
+      renderStdItems();
+      updateSelectedMachinesSummary();
+      runFullAutoCalculate();
+      showToast('Deselected all machines and equipment.', 'info');
+    }
+
+    function updateSelectedMachinesSummary() {
+      const activeNames = [
+        ...new Set([
+          ...state.typeBItems.filter(i => String(i.value).trim() !== '').map(i => i.name),
+          ...state.stdItems.filter(i => String(i.a).trim() !== '' || String(i.c).trim() !== '').map(i => i.name)
+        ])
+      ];
+      if (activeNames.length === 0) {
+        el.selectedMachinesSummary.classList.add('hidden');
+        el.selectedMachinesSummary.classList.remove('flex');
+        return;
+      }
+      el.selectedMachinesSummary.classList.remove('hidden');
+      el.selectedMachinesSummary.classList.add('flex');
+      el.selectedMachinesSummary.innerHTML = `<span class="text-slate-500 font-semibold">Selected Machines:</span>` +
+        activeNames.map(n => `
+          <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-semibold border border-emerald-200">
+            <i class="fa-solid fa-check text-emerald-600"></i>
+            <span>${escapeHtml(n)}</span>
+            <button type="button" data-deselect-machine="${escapeHtml(n)}" title="Deselect ${escapeHtml(n)}" class="ml-0.5 w-4 h-4 rounded-full bg-emerald-200 hover:bg-red-500 hover:text-white text-emerald-800 inline-flex items-center justify-center transition">
+              <i class="fa-solid fa-xmark text-[10px]"></i>
+            </button>
+          </span>
+        `).join('') +
+        `<button type="button" id="deselectAllMachinesBtn" class="ml-1 px-2.5 py-1 rounded-full bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-semibold transition">
+          <i class="fa-solid fa-xmark mr-1"></i>Deselect All
+        </button>`;
+    }
+
+    function runFullAutoCalculate() {
+      if (!autoCalcEnabled) return;
+
+      // Always recalculate Type B & Standard Ux silently
+      calculateTypeB(true);
+      calculateStandardUncertainties(true);
+
+      // Check if we have >= 3 valid measurement values
+      const validNums = state.measurements
+        .map(v => String(v).trim())
+        .filter(v => v !== '')
+        .map(Number)
+        .filter(v => !isNaN(v));
+
+      if (validNums.length >= 3) {
+        calculateTypeA(true);
+        el.postTypeAContainer.classList.remove('hidden');
+        calculateCombined(true);
+        const kVal = parseFloat(el.expandedKInput.value);
+        if (!isNaN(kVal) && kVal > 0) {
+          calculateExpanded(true);
+        }
+      }
+    }
+
+    // Parse text extracted from a calibration certificate PDF
+    function parseCertificateText(rawText, fileName) {
+      const text = rawText.replace(/\r/g, '\n');
+      const compact = text.replace(/\s+/g, ' ');
+      const certNoFromFile = fileName.replace(/^.*[\\/]/, '').replace(/\.pdf$/i, '');
+
+      // Certificate Number
+      const certMatch = compact.match(/Certificate\s*No\.?\s*[:\-]?\s*([A-Z0-9\-\/]+)/i);
+      const certNo = certMatch ? certMatch[1].trim() : certNoFromFile;
+
+      // Equipment / Instrument Name
+      let name = '';
+      const namePatterns = [
+        /(?:Name\s*of\s*(?:the\s*)?(?:Instrument|Equipment|Item|UUC|DUC)|Description\s*of\s*(?:Item|Instrument|Equipment)|Nomenclature|Equipment\s*Name|Instrument\s*Name)\s*[:\-]\s*([^\n]{3,85})/i,
+        /(?:Item\s*Calibrated|Unit\s*Under\s*Calibration)\s*[:\-]\s*([^\n]{3,85})/i
+      ];
+      for (const re of namePatterns) {
+        const m = text.match(re);
+        if (m && m[1]) {
+          name = m[1].replace(/\s+(?:Make|Model|Serial|Sr\.|ID|Range|Date).*$/i, '').trim();
+          if (name.length >= 3) break;
+        }
+      }
+      if (!name) name = `Equipment (${certNo})`;
+
+      // Least Count / Resolution -> A
+      let a = '';
+      const lcMatch = compact.match(/(?:Least\s*Count|Resolution|Readability|L\.?\s*C\.?)\s*[:\-]?\s*([0-9]*\.?[0-9]+)/i);
+      if (lcMatch) a = lcMatch[1];
+
+      // Max Range -> C & Unit
+      let c = '';
+      let unit = '';
+      const rangeMatch = compact.match(/Range\s*[:\-]?\s*(?:[0-9.\-]+\s*(?:to|–|-)\s*)?([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|m|µm|um|g|kg|mg|°C|C|mL|L|µL|uL|MPa|kN|N|pH|%|bar|Pa|kPa|rpm|s|min|V|mV|A|mA|Ω|Hz)?/i);
+      if (rangeMatch) {
+        c = rangeMatch[1];
+        if (rangeMatch[2]) unit = rangeMatch[2];
+      }
+
+      // Coverage Factor K
+      let k = '2';
+      const kMatch = compact.match(/(?:Coverage\s*Factor\s*\(?k\)?|k)\s*[=:]\s*([0-9]+(?:\.[0-9]+)?)/i);
+      if (kMatch) k = kMatch[1];
+
+      // Expanded Uncertainty Value (take the largest numeric ± uncertainty found in certificate for conservative budget)
+      let value = '';
+      const uncMatches = [...compact.matchAll(/(?:±|\+\/-)\s*([0-9]*\.?[0-9]+)\s*(%|mm|g|kg|mg|°C|mL|µL|MPa|kN|N|pH|bar|Pa)?/gi)];
+      if (uncMatches.length > 0) {
+        let best = 0;
+        uncMatches.forEach(m => {
+          const num = parseFloat(m[1]);
+          if (!isNaN(num) && num > best) {
+            best = num;
+            if (!unit && m[2] && m[2] !== '%') unit = m[2];
+          }
+        });
+        if (best > 0) value = String(best);
+      } else {
+        const expMatch = compact.match(/Expanded\s*Uncertainty[^0-9]{0,30}([0-9]*\.?[0-9]+)/i);
+        if (expMatch) value = expMatch[1];
+      }
+
+      return {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        name,
+        certNo,
+        value,
+        k,
+        y: c || '100',
+        z: '',
+        a,
+        b: '12',
+        c,
+        unit
+      };
+    }
+
+    async function extractTextFromPdfArrayBuffer(arrayBuffer) {
+      if (!window.pdfjsLib) throw new Error('PDF.js library not loaded');
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        let lastY = null;
+        let pageText = '';
+        for (const item of content.items) {
+          const y = item.transform ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 5) {
+            pageText += '\n';
+          } else if (pageText && !pageText.endsWith(' ')) {
+            pageText += ' ';
+          }
+          pageText += item.str;
+          lastY = y;
+        }
+        fullText += pageText + '\n';
+      }
+      return fullText;
+    }
+
+    async function handleCertificateFilesUpload(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+
+      el.certProgressWrap.classList.remove('hidden');
+      el.certProgressBar.style.width = '5%';
+      el.certProgressPct.textContent = '5%';
+      el.certProgressText.textContent = 'Reading files...';
+
+      const pdfEntries = [];
+      try {
+        for (const file of files) {
+          if (file.name.toLowerCase().endsWith('.zip')) {
+            if (!window.JSZip) throw new Error('JSZip library not loaded');
+            const zip = await window.JSZip.loadAsync(file);
+            for (const [entryName, zipEntry] of Object.entries(zip.files)) {
+              if (!zipEntry.dir && entryName.toLowerCase().endsWith('.pdf') && !entryName.includes('__MACOSX')) {
+                pdfEntries.push({ name: entryName, getBuffer: () => zipEntry.async('arraybuffer') });
+              }
+            }
+          } else if (file.name.toLowerCase().endsWith('.pdf')) {
+            pdfEntries.push({ name: file.name, getBuffer: () => file.arrayBuffer() });
+          }
+        }
+
+        if (pdfEntries.length === 0) {
+          showToast('No PDF certificates found in the selected file(s).', 'warning');
+          el.certProgressWrap.classList.add('hidden');
+          return;
+        }
+
+        // Remove initial sample entries if user is importing real certificates
+        const onlySamples = machineMaster.length > 0 && machineMaster.every(m => String(m.id).startsWith('m_sample_'));
+        if (onlySamples) machineMaster = [];
+
+        let extractedCount = 0;
+        for (let i = 0; i < pdfEntries.length; i++) {
+          const entry = pdfEntries[i];
+          const pct = Math.round(((i + 1) / pdfEntries.length) * 100);
+          el.certProgressText.textContent = `Parsing ${i + 1}/${pdfEntries.length}: ${entry.name.split('/').pop()}`;
+          el.certProgressPct.textContent = `${pct}%`;
+          el.certProgressBar.style.width = `${pct}%`;
+
+          try {
+            const buf = await entry.getBuffer();
+            const text = await extractTextFromPdfArrayBuffer(buf);
+            const parsed = parseCertificateText(text, entry.name);
+
+            // Update existing by certNo or append new
+            const existingIdx = machineMaster.findIndex(m => m.certNo && m.certNo === parsed.certNo);
+            if (existingIdx >= 0) {
+              machineMaster[existingIdx] = { ...parsed, id: machineMaster[existingIdx].id };
+            } else {
+              machineMaster.push(parsed);
+            }
+            extractedCount++;
+          } catch (pdfErr) {
+            console.warn(`Failed to parse ${entry.name}:`, pdfErr);
+          }
+        }
+
+        saveMachineMaster();
+        showToast(`Extracted ${extractedCount} calibration certificate(s) into Machine Master!`, 'success');
+      } catch (err) {
+        console.error('Certificate import error:', err);
+        showToast('Error extracting ZIP/PDF files. Please check the file format.', 'error');
+      } finally {
+        setTimeout(() => {
+          el.certProgressWrap.classList.add('hidden');
+        }, 1200);
+      }
+    }
+
+    // =========================================================================
+    // 10. RESILIENT LOCAL CACHE + MULTI-BACKEND CLOUD STORAGE
+    // =========================================================================
+    function safeGetLS(key) {
+      try { return window.localStorage.getItem(key); } catch { return null; }
+    }
+    function safeSetLS(key, val) {
+      try { window.localStorage.setItem(key, val); } catch { /* sandboxed iframe */ }
+    }
+    function safeRemoveLS(key) {
+      try { window.localStorage.removeItem(key); } catch { /* sandboxed iframe */ }
+    }
+
+    function loadLocalHistory() {
+      try {
+        const raw = safeGetLS(LOCAL_HISTORY_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalHistory(list) {
+      safeSetLS(LOCAL_HISTORY_KEY, JSON.stringify(list));
+    }
+
+    function generateReportId() {
+      if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        return 'rep_' + crypto.randomUUID().slice(0, 12);
+      }
+      return 'rep_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function setCloudUI(status, text) {
+      el.cloudStatusText.textContent = text;
+      const dotStyles = {
+        connecting: 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse',
+        connected: 'w-2.5 h-2.5 rounded-full bg-emerald-500',
+        saving: 'w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping',
+        offline: 'w-2.5 h-2.5 rounded-full bg-amber-500'
+      };
+      el.cloudStatusDot.className = dotStyles[status] || dotStyles.offline;
+
+      const modeDescriptions = {
+        canvas_firebase: 'Connected to Built-in Canvas Cloud (Firebase Firestore)',
+        custom_firebase: 'Connected to Custom Firebase Cloud Storage',
+        google_sheets: 'Connected to Google Sheets Cloud Storage',
+        local: 'Local Browser Storage only — click Cloud Settings to connect Google Sheets or Firebase for Google Sites.'
+      };
+      if (el.cloudModeBannerText) {
+        el.cloudModeBannerText.textContent = modeDescriptions[cloudMode] || modeDescriptions.local;
+      }
+      if (el.historyCloudSubtitle) {
+        el.historyCloudSubtitle.textContent = modeDescriptions[cloudMode] || modeDescriptions.local;
+      }
+    }
+
+    function mergeAndRefreshHistory(cloudList = []) {
+      const localList = loadLocalHistory();
+      cloudReportIds = new Set(cloudList.map(r => r.reportId || r.id));
+
+      const map = new Map();
+      // Add cloud records first
+      cloudList.forEach(item => {
+        const key = item.reportId || item.id;
+        map.set(key, { ...item, reportId: key, syncedToCloud: true });
+      });
+      // Merge local records (keep unsynced ones!)
+      localList.forEach(item => {
+        const key = item.reportId || item.id;
+        if (!map.has(key)) {
+          map.set(key, { ...item, reportId: key, syncedToCloud: false });
+        }
+      });
+
+      savedReports = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      saveLocalHistory(savedReports);
+
+      if (savedReports.length > 0) {
+        el.historyCountBadge.textContent = savedReports.length;
+        el.historyCountBadge.classList.remove('hidden');
+      } else {
+        el.historyCountBadge.classList.add('hidden');
+      }
+
+      const unsyncedCount = savedReports.filter(r => !r.syncedToCloud).length;
+      if (el.syncLocalBtnLabel) {
+        el.syncLocalBtnLabel.textContent = unsyncedCount > 0
+          ? `Sync Local History to Cloud (${unsyncedCount})`
+          : 'Sync Local History to Cloud';
+      }
+      renderHistoryList();
+    }
+
+    async function initCloudBackend() {
+      // Load local cache immediately so history is always available
+      mergeAndRefreshHistory([]);
+
+      if (unsubscribeFirestore) {
+        try { unsubscribeFirestore(); } catch {}
+        unsubscribeFirestore = null;
+      }
+
+      // 1. Check Google Sheets Web App URL (Hardcoded or saved in localStorage)
+      const savedSheetsUrl = (GOOGLE_SCRIPT_URL || safeGetLS(LS_SHEETS_URL_KEY) || '').trim();
+      if (savedSheetsUrl) {
+        activeSheetsUrl = savedSheetsUrl;
+        el.sheetsUrlInput.value = savedSheetsUrl;
+        await connectGoogleSheets(savedSheetsUrl);
+        return;
+      }
+
+      // 2. Check Custom Firebase Config (Hardcoded or saved in localStorage)
+      let customFb = CUSTOM_FIREBASE_CONFIG;
+      if (!customFb) {
+        const rawFb = safeGetLS(LS_FIREBASE_CFG_KEY);
+        if (rawFb) {
+          try { customFb = JSON.parse(rawFb); } catch {}
+        }
+      }
+      if (customFb && customFb.apiKey && customFb.projectId) {
+        el.customFirebaseInput.value = JSON.stringify(customFb, null, 2);
+        await connectFirebase(customFb, 'custom_firebase');
+        return;
+      }
+
+      // 3. Check Built-in Canvas Firebase
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const canvasCfg = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+          await connectFirebase(canvasCfg, 'canvas_firebase');
+          return;
+        } catch (err) {
+          console.error('Canvas Firebase parse error:', err);
+        }
+      }
+
+      // 4. Fallback: Local Mode with clickable Cloud Setup
+      cloudMode = 'local';
+      setCloudUI('offline', 'Connect Cloud (Google Sites)');
+    }
+
+    async function connectFirebase(firebaseConfig, modeName) {
+      try {
+        setCloudUI('connecting', 'Connecting Cloud...');
+        const appInstanceName = modeName === 'custom_firebase' ? 'custom-mu-app-' + Date.now() : undefined;
+        const app = appInstanceName ? initializeApp(firebaseConfig, appInstanceName) : initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (modeName === 'canvas_firebase' && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) throw new Error('Auth failed');
+
+        cloudMode = modeName;
+        setCloudUI('connected', 'Cloud Connected');
+
+        const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'uncertainty_reports');
+        unsubscribeFirestore = onSnapshot(
+          colRef,
+          (snapshot) => {
+            const cloudList = snapshot.docs.map(d => ({
+              ...d.data(),
+              id: d.id,
+              reportId: d.data().reportId || d.id
+            }));
+            mergeAndRefreshHistory(cloudList);
+            autoSyncUnsyncedToCloud();
+          },
+          (err) => {
+            console.error('Firestore onSnapshot error:', err);
+            cloudMode = 'local';
+            setCloudUI('offline', 'Connect Cloud (Google Sites)');
+          }
+        );
+      } catch (err) {
+        console.error('Firebase connection error:', err);
+        cloudMode = 'local';
+        setCloudUI('offline', 'Connect Cloud (Google Sites)');
+        showToast('Could not connect to Firebase. Using local storage.', 'warning');
+      }
+    }
+
+    async function connectGoogleSheets(url) {
+      try {
+        setCloudUI('connecting', 'Connecting Sheets...');
+        const res = await fetch(`${url}?action=list`, { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const cloudList = Array.isArray(data.reports) ? data.reports : [];
+
+        cloudMode = 'google_sheets';
+        setCloudUI('connected', 'Google Sheets Connected');
+        mergeAndRefreshHistory(cloudList);
+        await autoSyncUnsyncedToCloud();
+      } catch (err) {
+        console.error('Google Sheets connection error:', err);
+        cloudMode = 'local';
+        setCloudUI('offline', 'Sheets Sync Failed');
+        showToast('Could not reach Google Sheets Web App URL. Check deployment access ("Anyone").', 'error');
+      }
+    }
+
+    async function uploadSingleReportToCloud(rep) {
+      if (cloudMode === 'canvas_firebase' || cloudMode === 'custom_firebase') {
+        if (!db || !currentUser) return false;
+        const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'uncertainty_reports');
+        await addDoc(colRef, { ...rep, syncedToCloud: true });
+        return true;
+      }
+      if (cloudMode === 'google_sheets' && activeSheetsUrl) {
+        const res = await fetch(activeSheetsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'save', report: { ...rep, syncedToCloud: true } })
+        });
+        return res.ok;
+      }
+      return false;
+    }
+
+    let isAutoSyncing = false;
+    async function autoSyncUnsyncedToCloud(showFeedback = false) {
+      if (isAutoSyncing || cloudMode === 'local') {
+        if (showFeedback && cloudMode === 'local') {
+          showToast('Please connect Google Sheets or Firebase in Cloud Settings first.', 'warning');
+        }
+        return;
+      }
+      const unsynced = savedReports.filter(r => !r.syncedToCloud);
+      if (unsynced.length === 0) {
+        if (showFeedback) showToast('All history records are already synced to cloud!', 'success');
+        return;
+      }
+
+      isAutoSyncing = true;
+      let syncedNow = 0;
+      try {
+        setCloudUI('saving', `Syncing ${unsynced.length}...`);
+        for (const rep of unsynced) {
+          const ok = await uploadSingleReportToCloud(rep);
+          if (ok) {
+            rep.syncedToCloud = true;
+            syncedNow++;
+          }
+        }
+        saveLocalHistory(savedReports);
+        setCloudUI('connected', cloudMode === 'google_sheets' ? 'Google Sheets Connected' : 'Cloud Connected');
+        if (syncedNow > 0) {
+          showToast(`Synced ${syncedNow} local history record(s) to cloud!`, 'success');
+        }
+        renderHistoryList();
+      } catch (err) {
+        console.error('Auto-sync error:', err);
+        setCloudUI('connected', cloudMode === 'google_sheets' ? 'Google Sheets Connected' : 'Cloud Connected');
+      } finally {
+        isAutoSyncing = false;
+      }
+    }
+
+    function buildReportSnapshot() {
+      const reportId = generateReportId();
+      return {
+        id: reportId,
+        reportId,
+        testInfo: {
+          testParameter: el.testParameter.value.trim(),
+          sampleCodeNo: el.sampleCodeNo.value.trim(),
+          sampleNo: el.sampleNo.value.trim(),
+          date: el.testDate.value
+        },
+        measurements: [...state.measurements],
+        typeA: state.typeA ? { ...state.typeA } : null,
+        typeBItems: state.typeBItems.map(i => ({ ...i })),
+        typeBResults: state.typeBResults.map(r => ({ ...r })),
+        stdItems: state.stdItems.map(i => ({ ...i })),
+        stdResults: state.stdResults.map(r => ({ ...r })),
+        combined: state.combined ? { ...state.combined } : null,
+        expanded: state.expanded ? { ...state.expanded } : null,
+        createdAt: Date.now(),
+        syncedToCloud: false
+      };
+    }
+
+    async function saveReportToCloud(isAuto = false) {
+      if (!state.expanded) {
+        if (!isAuto) showToast('Please calculate Expanded Uncertainty before saving.', 'warning');
+        return;
+      }
+
+      const payload = buildReportSnapshot();
+      // Always save locally first so zero data is ever lost
+      savedReports.unshift(payload);
+      saveLocalHistory(savedReports);
+      el.historyCountBadge.textContent = savedReports.length;
+      el.historyCountBadge.classList.remove('hidden');
+
+      if (cloudMode === 'local') {
+        renderHistoryList();
+        if (!isAuto) {
+          showToast('Saved locally! Connect Cloud Settings to sync across Google Sites.', 'info');
+        } else {
+          showToast('Report auto-saved locally (connect Cloud Settings to sync to cloud).', 'info');
+        }
+        return;
+      }
+
+      try {
+        setCloudUI('saving', 'Saving...');
+        const ok = await uploadSingleReportToCloud(payload);
+        if (ok) {
+          payload.syncedToCloud = true;
+          saveLocalHistory(savedReports);
+          setCloudUI('connected', cloudMode === 'google_sheets' ? 'Google Sheets Connected' : 'Cloud Connected');
+          showToast(isAuto ? 'Report auto-saved to cloud storage!' : 'Report saved to cloud storage!', 'success');
+        } else {
+          throw new Error('Upload returned false');
+        }
+      } catch (err) {
+        console.error('Save report error:', err);
+        setCloudUI('connected', cloudMode === 'google_sheets' ? 'Google Sheets Connected' : 'Cloud Connected');
+        showToast('Saved locally (cloud sync will retry when online).', 'warning');
+      }
+      renderHistoryList();
+    }
+
+    async function deleteReportFromCloud(id) {
+      const target = savedReports.find(r => r.id === id || r.reportId === id);
+      savedReports = savedReports.filter(r => r.id !== id && r.reportId !== id);
+      saveLocalHistory(savedReports);
+
+      if (savedReports.length > 0) {
+        el.historyCountBadge.textContent = savedReports.length;
+      } else {
+        el.historyCountBadge.classList.add('hidden');
+      }
+      renderHistoryList();
+
+      if (!target) return;
+
+      try {
+        if ((cloudMode === 'canvas_firebase' || cloudMode === 'custom_firebase') && db && currentUser) {
+          const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'uncertainty_reports', target.id);
+          await deleteDoc(docRef);
+        } else if (cloudMode === 'google_sheets' && activeSheetsUrl) {
+          await fetch(activeSheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'delete', reportId: target.reportId || target.id })
+          });
+        }
+        showToast('Report deleted.', 'info');
+      } catch (err) {
+        console.error('Delete report error:', err);
+        showToast('Removed locally; cloud delete had an error.', 'warning');
+      }
+    }
+
+    function loadReportIntoApp(rep) {
+      const info = rep.testInfo || {};
+      el.testParameter.value = info.testParameter || '';
+      el.sampleCodeNo.value = info.sampleCodeNo || '';
+      el.sampleNo.value = info.sampleNo || '';
+      el.testDate.value = info.date || '';
+
+      state.measurements = Array.isArray(rep.measurements) && rep.measurements.length >= 3
+        ? [...rep.measurements]
+        : ['', '', '', '', ''];
+      renderMeasurementInputs();
+
+      if (rep.typeA) {
+        el.typeAVarietySelect.value = rep.typeA.variety || 'percent';
+        if (rep.typeA.variety === 'other') {
+          el.manualUaPercentInput.value = rep.typeA.manualUaPercent ?? '';
+        }
+        calculateTypeA(true);
+      }
+
+      el.postTypeAContainer.classList.remove('hidden');
+
+      state.typeBItems = Array.isArray(rep.typeBItems) && rep.typeBItems.length > 0
+        ? rep.typeBItems.map(i => ({ ...i }))
+        : [{ name: 'Machine 1', value: '', k: '2', y: '', z: '' }];
+      renderTypeBItems();
+      calculateTypeB(true);
+
+      state.stdItems = Array.isArray(rep.stdItems) && rep.stdItems.length > 0
+        ? rep.stdItems.map(i => ({ ...i }))
+        : [{ name: 'Standard 1', a: '', b: '', c: '' }];
+      renderStdItems();
+      calculateStandardUncertainties(true);
+
+      if (rep.combined) {
+        calculateCombined(true);
+      }
+
+      if (rep.expanded) {
+        el.unitNameInput.value = rep.expanded.unit || '';
+        el.expandedKInput.value = rep.expanded.k ?? 2;
+        calculateExpanded(true);
+      }
+
+      closeHistoryModal();
+      showToast(`Loaded report "${info.testParameter || 'Untitled'}"`, 'success');
+    }
+
+    function renderHistoryList() {
+      const q = (el.historySearchInput.value || '').trim().toLowerCase();
+      const filtered = savedReports.filter(rep => {
+        if (!q) return true;
+        const info = rep.testInfo || {};
+        return (
+          (info.testParameter || '').toLowerCase().includes(q) ||
+          (info.sampleCodeNo || '').toLowerCase().includes(q) ||
+          (info.sampleNo || '').toLowerCase().includes(q) ||
+          (info.date || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        el.historyListContainer.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <i class="fa-regular fa-folder-open text-4xl mb-3 opacity-50"></i>
+            <p class="text-sm font-medium text-slate-600">${savedReports.length === 0 ? 'No saved reports yet' : 'No matching reports found'}</p>
+            <p class="text-xs mt-1">Complete a calculation and click "Save Report" to store it in the cloud.</p>
+          </div>`;
+        return;
+      }
+
+      el.historyListContainer.innerHTML = filtered.map(rep => {
+        const info = rep.testInfo || {};
+        const meanStr = rep.typeA ? rep.typeA.mean.toFixed(4) : '-';
+        const ucStr = rep.combined ? `${rep.combined.uC.toFixed(4)} %` : '-';
+        const expStr = rep.expanded
+          ? `(± ${rep.expanded.U.toFixed(4)} % @ ${rep.expanded.mean.toFixed(4)} ${rep.expanded.unit || ''})`
+          : '-';
+        const savedAt = rep.createdAt ? new Date(rep.createdAt).toLocaleString() : '';
+        const syncBadge = rep.syncedToCloud
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-cloud-check"></i>Synced</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200"><i class="fa-solid fa-hard-drive"></i>Local Only</span>`;
+
+        return `
+          <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-sm font-bold text-slate-900">${escapeHtml(info.testParameter || 'Untitled Test Parameter')}</h4>
+                  ${syncBadge}
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Sample Code: <strong>${escapeHtml(info.sampleCodeNo || '-')}</strong> •
+                  Sample No.: <strong>${escapeHtml(info.sampleNo || '-')}</strong> •
+                  Date: <strong>${escapeHtml(formatDisplayDate(info.date))}</strong>
+                </p>
+              </div>
+              <span class="text-[11px] text-slate-400">${escapeHtml(savedAt)}</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 rounded-md p-2.5 border border-slate-200/70 text-xs">
+              <div><span class="text-slate-500">Mean (μ):</span> <strong class="text-slate-900">${meanStr}</strong></div>
+              <div><span class="text-slate-500">Combined (uC%):</span> <strong class="text-slate-900">${ucStr}</strong></div>
+              <div><span class="text-slate-500">Expanded:</span> <strong class="text-blue-700">${escapeHtml(expStr)}</strong></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" data-hist-action="load" data-id="${escapeHtml(rep.reportId || rep.id)}" class="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+                <i class="fa-solid fa-folder-open mr-1"></i>Load
+              </button>
+              <button type="button" data-hist-action="print" data-id="${escapeHtml(rep.reportId || rep.id)}" class="px-3 py-1.5 rounded-md bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition">
+                <i class="fa-solid fa-print mr-1"></i>Print / PDF
+              </button>
+              <button type="button" data-hist-action="docx" data-id="${escapeHtml(rep.reportId || rep.id)}" class="px-3 py-1.5 rounded-md bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                <i class="fa-solid fa-download mr-1"></i>DOCX
+              </button>
+              <button type="button" data-hist-action="delete" data-id="${escapeHtml(rep.reportId || rep.id)}" class="px-3 py-1.5 rounded-md bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                <i class="fa-solid fa-trash-can mr-1"></i>Delete
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 11. GOOGLE SITES-SAFE PRINT REPORT & PDF GENERATION
+    // =========================================================================
+    function generatePrintableReportBody(rep) {
+      const info = rep.testInfo || {};
+      const typeA = rep.typeA;
+      const tb = rep.typeBResults || [];
+      const std = rep.stdResults || [];
+      const comb = rep.combined;
+      const exp = rep.expanded;
+
+      const meanTerms = typeA ? typeA.values.map(v => v.toFixed(3)).join(' + ') : '';
+      const sdTerms = typeA ? typeA.values.map(v => `(${v.toFixed(4)} - ${typeA.mean.toFixed(4)})²`).join(' + ') : '';
+
+      return `
+        <div style="font-family: Inter, Arial, sans-serif; color: #0f172a; line-height: 1.5; font-size: 12px;">
+          <div style="text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 16px;">
+            <h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.3px;">MEASUREMENT UNCERTAINTY REPORT</h1>
+            <p style="margin: 4px 0 0; font-size: 11px; color: #475569;">Generated on ${new Date().toLocaleString()}</p>
+          </div>
+
+          <h2 style="font-size: 14px; margin: 14px 0 8px; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">1. Test Information</h2>
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px;">
+            <tr>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; background: #f8fafc; font-weight: 600; width: 22%;">Test Parameter</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; width: 28%;">${escapeHtml(info.testParameter || '-')}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; background: #f8fafc; font-weight: 600; width: 22%;">Sample Code No.</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; width: 28%;">${escapeHtml(info.sampleCodeNo || '-')}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; background: #f8fafc; font-weight: 600;">Sample No.</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px;">${escapeHtml(info.sampleNo || '-')}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px; background: #f8fafc; font-weight: 600;">Date</td>
+              <td style="border: 1px solid #cbd5e1; padding: 6px 10px;">${escapeHtml(formatDisplayDate(info.date))}</td>
+            </tr>
+          </table>
+
+          ${typeA ? `
+            <h2 style="font-size: 14px; margin: 14px 0 8px; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">2. Measurement Values &amp; Type A Uncertainty</h2>
+            <p style="margin: 4px 0;"><strong>Values (n = ${typeA.n}):</strong> ${typeA.values.map((v, i) => `X${i + 1} = ${v}`).join(', ')}</p>
+            <p style="margin: 4px 0;"><strong>Mean Calculation:</strong> μ = ( ${meanTerms} ) / ${typeA.n} = <strong>${typeA.mean.toFixed(4)}</strong></p>
+            <p style="margin: 4px 0;"><strong>Standard Deviation:</strong> s = √{ ${sdTerms} / ${typeA.n - 1} } = <strong>${typeA.stdDev.toFixed(4)}</strong></p>
+            <p style="margin: 4px 0;"><strong>Type A Standard Uncertainty (uₐ):</strong> uₐ = ${typeA.stdDev.toFixed(4)} / √(${typeA.n}) = <strong>${typeA.uA.toFixed(4)}</strong></p>
+            <p style="margin: 4px 0;"><strong>Type A Uncertainty % (uA%):</strong> <strong>${typeA.uAPercent.toFixed(4)} %</strong></p>
+          ` : ''}
+
+          ${tb.length > 0 ? `
+            <h2 style="font-size: 14px; margin: 14px 0 8px; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">3. Type B Uncertainty Results</h2>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px;">
+              <thead>
+                <tr style="background: #f1f5f9;">
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Machine/Equipment</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Value</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">K</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Y</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Z</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Calculation</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Type B %</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tb.map(r => `
+                  <tr>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtml(r.name)}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.value}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.k}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.y}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.z}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px;">${escapeHtml(r.calcStr)}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-weight: 600;">${r.pct.toFixed(4)} %</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          ${std.length > 0 ? `
+            <h2 style="font-size: 14px; margin: 14px 0 8px; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">4. Standard Uncertainty Results (Ux)</h2>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px;">
+              <thead>
+                <tr style="background: #f1f5f9;">
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Machine/Equipment</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">A</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">B</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">C</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Formula &amp; Calculation</th>
+                  <th style="border: 1px solid #cbd5e1; padding: 6px;">Ux %</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${std.map(r => `
+                  <tr>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtml(r.name)}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.a}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.b}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${r.c}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px;">${escapeHtml(r.calcLine2)}</td>
+                    <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-weight: 600;">${r.ux.toFixed(6)} %</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          ${comb ? `
+            <h2 style="font-size: 14px; margin: 14px 0 8px; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">5. Combined Uncertainty &amp; Degree of Freedom</h2>
+            <p style="margin: 4px 0;"><strong>Combined Uncertainty:</strong> uC % = √( ${escapeHtml(comb.termsText)} ) = <strong>${comb.uC.toFixed(4)} %</strong></p>
+            <p style="margin: 4px 0;"><strong>Degree of Freedom (v):</strong> <strong>${escapeHtml(comb.dof)}</strong></p>
+          ` : ''}
+
+          ${exp ? `
+            <div style="margin-top: 18px; padding: 14px 18px; background: #f1f5f9; border: 1.5px solid #94a3b8; border-radius: 8px;">
+              <h2 style="font-size: 14px; margin: 0 0 6px; color: #0f172a;">6. Expanded Uncertainty Result</h2>
+              <p style="margin: 0 0 6px; font-weight: 600;">U = K × uC% = ${exp.k} × ${comb ? comb.uC.toFixed(4) : '0.0000'}% = ${exp.U.toFixed(4)} %</p>
+              <p style="margin: 0; font-size: 18px; font-weight: 700; color: #0f172a;">(± ${exp.U.toFixed(4)} % @ ${exp.mean.toFixed(4)} ${escapeHtml(exp.unit || '')})</p>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function generatePrintableReportHTML(rep) {
+      const bodyHtml = generatePrintableReportBody(rep);
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Measurement Uncertainty Report</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    body { margin: 0; padding: 20px; background: #fff; font-family: Arial, sans-serif; }
+    .print-toolbar {
+      display: flex; justify-content: flex-end; gap: 10px;
+      padding: 10px 14px; margin-bottom: 18px;
+      background: #0f172a; color: #fff; border-radius: 8px;
+    }
+    .print-toolbar button {
+      padding: 7px 14px; border: none; border-radius: 6px;
+      font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    .btn-print { background: #0ea5e9; color: #fff; }
+    .btn-close { background: #475569; color: #fff; }
+    @media print { .print-toolbar { display: none !important; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <button class="btn-print" onclick="window.focus(); window.print();">Print Now</button>
+    <button class="btn-close" onclick="window.close();">Close</button>
+  </div>
+  ${bodyHtml}
+  <script>
+    window.onload = function() {
+      setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 250);
+    };
+  <\/script>
+</body>
+</html>`;
+    }
+
+    function triggerHiddenIframePrint(rep) {
+      try {
+        const existing = document.getElementById('muHiddenPrintFrame');
+        if (existing) existing.remove();
+        const iframe = document.createElement('iframe');
+        iframe.id = 'muHiddenPrintFrame';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+        const docRef = iframe.contentWindow.document;
+        docRef.open();
+        docRef.write(generatePrintableReportHTML(rep));
+        docRef.close();
+        setTimeout(() => {
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {
+            console.warn('Iframe print blocked:', e);
+          }
+        }, 300);
+      } catch (e) {
+        console.warn('Hidden iframe print failed:', e);
+      }
+    }
+
+    function openPrintPreviewModal(rep) {
+      currentPrintReportData = rep;
+      el.printPreviewContent.innerHTML = generatePrintableReportBody(rep);
+      el.printPreviewModal.classList.remove('hidden');
+      el.printPreviewModal.classList.add('flex');
+    }
+
+    function printReport(reportData = null) {
+      const rep = reportData || buildReportSnapshot();
+      const html = generatePrintableReportHTML(rep);
+
+      // Strategy 1: Open standalone print window (works reliably in Google Sites desktop embeds)
+      try {
+        const printWin = window.open('', '_blank', 'width=900,height=750');
+        if (printWin && !printWin.closed) {
+          printWin.document.open();
+          printWin.document.write(html);
+          printWin.document.close();
+          showToast('Opened print window!', 'success');
+          return;
+        }
+      } catch (e) {
+        console.warn('Popup print blocked by sandbox, using fallback:', e);
+      }
+
+      // Strategy 2 & 3: Hidden iframe print + Print Preview / Direct PDF Modal
+      triggerHiddenIframePrint(rep);
+      openPrintPreviewModal(rep);
+      showToast('Popup blocked by iframe — use Print Preview or Save as PDF.', 'info');
+    }
+
+    // =========================================================================
+    // 11A. AUTO PDF FOLDER DOWNLOAD & LOCAL FOLDER STORAGE
+    // =========================================================================
+    async function selectLocalPdfFolder() {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        showToast('Direct folder picker is not supported in this browser/iframe — PDF folders will auto-download to your local Downloads folder.', 'info');
+        return;
+      }
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        localFolderHandle = dirHandle;
+        el.localFolderLabel.textContent = `Folder: ${dirHandle.name}`;
+        el.localFolderIcon.className = 'fa-solid fa-folder-check text-emerald-600';
+        showToast(`Local PDF folder linked: "${dirHandle.name}"`, 'success');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          console.warn('Local folder picker error:', err);
+          showToast('Could not access local folder — PDFs will auto-download to Downloads.', 'warning');
+        }
+      }
+    }
+
+    async function generatePdfBlob(rep) {
+      if (!window.html2pdf) {
+        throw new Error('html2pdf library not loaded');
+      }
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '794px';
+      wrapper.style.background = '#ffffff';
+      wrapper.style.padding = '24px';
+      wrapper.innerHTML = generatePrintableReportBody(rep);
+      document.body.appendChild(wrapper);
+
+      try {
+        const pdfBlob = await window.html2pdf()
+          .set({
+            margin: 10,
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+          })
+          .from(wrapper)
+          .outputPdf('blob');
+        return pdfBlob;
+      } finally {
+        wrapper.remove();
+      }
+    }
+
+    async function autoSavePdfToLocalFolder(reportData = null) {
+      const rep = reportData || buildReportSnapshot();
+      const info = rep.testInfo || {};
+      const safeParam = (info.testParameter || 'Uncertainty_Report').replace(/[^a-z0-9]/gi, '_');
+      const safeSample = (info.sampleCodeNo || info.sampleNo || new Date().toISOString().slice(0, 10)).replace(/[^a-z0-9]/gi, '_');
+      const pdfFileName = `${safeParam}_${safeSample}.pdf`;
+      const folderName = 'Measurement_Uncertainty_PDFs';
+
+      try {
+        const pdfBlob = await generatePdfBlob(rep);
+
+        // 1. If user linked a local directory via File System Access API, write directly into subfolder
+        if (localFolderHandle) {
+          try {
+            const subDir = await localFolderHandle.getDirectoryHandle(folderName, { create: true });
+            const fileHandle = await subDir.getFileHandle(pdfFileName, { create: true });
+            const writable = await fileHandle.createWritable();
+            await writable.write(pdfBlob);
+            await writable.close();
+            showToast(`PDF saved to local folder: ${localFolderHandle.name}/${folderName}/${pdfFileName}`, 'success');
+            return;
+          } catch (fsErr) {
+            console.warn('Direct local folder write failed, falling back to browser download:', fsErr);
+          }
+        }
+
+        // 2. Otherwise automatically download a zipped PDF folder to the user's local Downloads folder
+        if (window.JSZip) {
+          const zip = new window.JSZip();
+          const folder = zip.folder(folderName);
+          folder.file(pdfFileName, pdfBlob);
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          triggerDownload(zipBlob, `${folderName}_${safeParam}_${safeSample}.zip`);
+          showToast(`PDF folder downloaded: ${folderName}/${pdfFileName}`, 'success');
+        } else {
+          triggerDownload(pdfBlob, pdfFileName);
+          showToast(`PDF downloaded: ${pdfFileName}`, 'success');
+        }
+      } catch (err) {
+        console.error('Auto PDF generation error:', err);
+        showToast('Could not auto-generate PDF. You can still use Print Report.', 'warning');
+      }
+    }
+
+    // =========================================================================
+    // 11B. GOOGLE APPS SCRIPT TEMPLATE (FOR GOOGLE SITES CLOUD STORAGE)
+    // =========================================================================
+    const GOOGLE_APPS_SCRIPT_CODE = `function doGet(e) {
+  var sheet = getHistorySheet_();
+  var rows = sheet.getDataRange().getValues();
+  var reports = [];
+  for (var i = 1; i < rows.length; i++) {
+    try {
+      if (rows[i][1]) reports.push(JSON.parse(rows[i][1]));
+    } catch (err) {}
+  }
+  return ContentService.createTextOutput(JSON.stringify({ reports: reports }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = getHistorySheet_();
+  var body = JSON.parse(e.postData.contents);
+  if (body.action === 'save' && body.report) {
+    var id = body.report.reportId || body.report.id;
+    var rows = sheet.getDataRange().getValues();
+    var updated = false;
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(id)) {
+        sheet.getRange(i + 1, 2).setValue(JSON.stringify(body.report));
+        sheet.getRange(i + 1, 3).setValue(new Date());
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) {
+      sheet.appendRow([id, JSON.stringify(body.report), new Date()]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: id }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  if (body.action === 'delete' && body.reportId) {
+    var rows = sheet.getDataRange().getValues();
+    for (var i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0]) === String(body.reportId)) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: false }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getHistorySheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('History');
+  if (!sheet) {
+    sheet = ss.insertSheet('History');
+    sheet.appendRow(['ReportId', 'ReportJSON', 'UpdatedAt']);
+  }
+  return sheet;
+}`;
+
+    // =========================================================================
+    // 11C. DOCX REPORT EXPORT (with graceful HTML-Word fallback)
+    // =========================================================================
+    async function generateDocxReport(reportData) {
+      const rep = reportData || buildReportSnapshot();
+      const info = rep.testInfo || {};
+      const safeFile = (info.testParameter || 'Uncertainty_Report').replace(/[^a-z0-9]/gi, '_');
+
+      if (window.docx && window.docx.Document) {
+        try {
+          const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel, AlignmentType } = window.docx;
+
+          const makeCell = (text, bold = false) => new TableCell({
+            children: [new Paragraph({ children: [new TextRun({ text: String(text ?? '-'), bold, size: 20 })] })],
+            margins: { top: 80, bottom: 80, left: 100, right: 100 }
+          });
+
+          const children = [
+            new Paragraph({
+              text: 'MEASUREMENT UNCERTAINTY REPORT',
+              heading: HeadingLevel.HEADING_1,
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 240 }
+            }),
+            new Paragraph({ text: '1. Test Information', heading: HeadingLevel.HEADING_2, spacing: { before: 120, after: 100 } }),
+            new Paragraph({ children: [new TextRun({ text: `Test Parameter: `, bold: true }), new TextRun(info.testParameter || '-')] }),
+            new Paragraph({ children: [new TextRun({ text: `Sample Code No.: `, bold: true }), new TextRun(info.sampleCodeNo || '-')] }),
+            new Paragraph({ children: [new TextRun({ text: `Sample No.: `, bold: true }), new TextRun(info.sampleNo || '-')] }),
+            new Paragraph({ children: [new TextRun({ text: `Date: `, bold: true }), new TextRun(formatDisplayDate(info.date))] })
+          ];
+
+          if (rep.typeA) {
+            children.push(
+              new Paragraph({ text: '2. Type A Uncertainty Results', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
+              new Paragraph({ text: `Values (n = ${rep.typeA.n}): ${rep.typeA.values.map(v => v.toFixed(3)).join(', ')}` }),
+              new Paragraph({ text: `Mean (μ) = ${rep.typeA.mean.toFixed(4)}` }),
+              new Paragraph({ text: `Standard Deviation (s) = ${rep.typeA.stdDev.toFixed(4)}` }),
+              new Paragraph({ text: `Type A Standard Uncertainty (uₐ) = ${rep.typeA.uA.toFixed(4)}` }),
+              new Paragraph({ text: `Type A Uncertainty % (uA%) = ${rep.typeA.uAPercent.toFixed(4)} %` })
+            );
+          }
+
+          if (rep.typeBResults && rep.typeBResults.length > 0) {
+            children.push(new Paragraph({ text: '3. Type B Uncertainty Results', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
+            const tbRows = [
+              new TableRow({
+                children: ['Machine/Equipment', 'Value', 'K', 'Y', 'Z', 'Calculation', 'Type B %'].map(h => makeCell(h, true))
+              }),
+              ...rep.typeBResults.map(r => new TableRow({
+                children: [r.name, r.value, r.k, r.y, r.z, r.calcStr, `${r.pct.toFixed(4)} %`].map(v => makeCell(v))
+              }))
+            ];
+            children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: tbRows }));
+          }
+
+          if (rep.stdResults && rep.stdResults.length > 0) {
+            children.push(new Paragraph({ text: '4. Standard Uncertainty Results (Ux)', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
+            const stdRows = [
+              new TableRow({
+                children: ['Machine/Equipment', 'A', 'B', 'C', 'Calculation', 'Ux %'].map(h => makeCell(h, true))
+              }),
+              ...rep.stdResults.map(r => new TableRow({
+                children: [r.name, r.a, r.b, r.c, r.calcLine2, `${r.ux.toFixed(6)} %`].map(v => makeCell(v))
+              }))
+            ];
+            children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: stdRows }));
+          }
+
+          if (rep.combined) {
+            children.push(
+              new Paragraph({ text: '5. Combined Uncertainty Results', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
+              new Paragraph({ text: `uC % = √( ${rep.combined.termsText} ) = ${rep.combined.uC.toFixed(4)} %` }),
+              new Paragraph({ text: `Degree of Freedom (v) = ${rep.combined.dof}` })
+            );
+          }
+
+          if (rep.expanded) {
+            children.push(
+              new Paragraph({ text: '6. Expanded Uncertainty Results', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
+              new Paragraph({ text: `U = K × uC% = ${rep.expanded.k} × ${rep.combined.uC.toFixed(4)}% = ${rep.expanded.U.toFixed(4)} %` }),
+              new Paragraph({
+                children: [new TextRun({ text: `(± ${rep.expanded.U.toFixed(4)} % @ ${rep.expanded.mean.toFixed(4)} ${rep.expanded.unit || ''})`, bold: true, size: 26 })],
+                spacing: { before: 100 }
+              })
+            );
+          }
+
+          const docFile = new Document({ sections: [{ children }] });
+          const blob = await Packer.toBlob(docFile);
+          triggerDownload(blob, `${safeFile}.docx`);
+          showToast('DOCX report downloaded!', 'success');
+          return;
+        } catch (err) {
+          console.error('docx library error, falling back to Word HTML:', err);
+        }
+      }
+
+      // Fallback Word-compatible .doc export
+      const html = `
+        <html><head><meta charset="utf-8"><title>Measurement Uncertainty Report</title></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.5;">
+          <h1 style="text-align:center;">Measurement Uncertainty Report</h1>
+          <p><strong>Test Parameter:</strong> ${escapeHtml(info.testParameter || '-')}<br/>
+          <strong>Sample Code No.:</strong> ${escapeHtml(info.sampleCodeNo || '-')}<br/>
+          <strong>Sample No.:</strong> ${escapeHtml(info.sampleNo || '-')}<br/>
+          <strong>Date:</strong> ${escapeHtml(formatDisplayDate(info.date))}</p>
+          ${rep.expanded ? `<h3>Expanded Uncertainty</h3><p><strong>(± ${rep.expanded.U.toFixed(4)} % @ ${rep.expanded.mean.toFixed(4)} ${escapeHtml(rep.expanded.unit || '')})</strong></p>` : ''}
+        </body></html>`;
+      const blob = new Blob([html], { type: 'application/msword' });
+      triggerDownload(blob, `${safeFile}.doc`);
+      showToast('Word report downloaded!', 'success');
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 12. MODAL HELPERS & EVENT LISTENERS
+    // =========================================================================
+    function openHistoryModal() {
+      el.historyModal.classList.remove('hidden');
+      el.historyModal.classList.add('flex');
+      renderHistoryList();
+    }
+
+    function closeHistoryModal() {
+      el.historyModal.classList.add('hidden');
+      el.historyModal.classList.remove('flex');
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      el.deleteModal.classList.add('hidden');
+      el.deleteModal.classList.remove('flex');
+    }
+
+    function bindEvents() {
+      // Measurement inputs delegation
+      el.measurementGrid.addEventListener('input', (e) => {
+        const idx = parseInt(e.target.dataset.mIdx, 10);
+        if (Number.isInteger(idx)) {
+          state.measurements[idx] = e.target.value;
+          runFullAutoCalculate();
+        }
+      });
+
+      el.addEntryBtn.addEventListener('click', () => {
+        state.measurements.push('');
+        renderMeasurementInputs();
+      });
+
+      el.removeEntryBtn.addEventListener('click', () => {
+        if (state.measurements.length <= 3) {
+          showToast('Minimum 3 measurement entries are required.', 'warning');
+          return;
+        }
+        state.measurements.pop();
+        renderMeasurementInputs();
+        runFullAutoCalculate();
+      });
+
+      el.calcTypeABtn.addEventListener('click', () => calculateTypeA(false));
+
+      el.typeAVarietySelect.addEventListener('change', () => {
+        updateTypeAVarietyUI();
+        runFullAutoCalculate();
+      });
+      el.manualUaPercentInput.addEventListener('input', () => {
+        updateTypeAVarietyUI();
+        runFullAutoCalculate();
+      });
+
+      el.unitNameInput.addEventListener('input', () => runFullAutoCalculate());
+      el.expandedKInput.addEventListener('input', () => runFullAutoCalculate());
+
+      // Quick Machine Auto-Fill & Auto-Calculate Bar
+      el.selectLocalFolderBtn.addEventListener('click', selectLocalPdfFolder);
+
+      el.autoCalcToggle.addEventListener('change', (e) => {
+        autoCalcEnabled = e.target.checked;
+        if (autoCalcEnabled) {
+          runFullAutoCalculate();
+          showToast('Auto-Calculate enabled!', 'info');
+        }
+      });
+
+      el.addSelectedMachineBtn.addEventListener('click', () => {
+        const id = el.quickMachineSelect.value;
+        if (!id) {
+          showToast('Please select a machine from the dropdown first.', 'warning');
+          return;
+        }
+        const machine = machineMaster.find(m => m.id === id);
+        if (machine) {
+          applyMachineToCalculator(machine, true);
+          el.quickMachineSelect.value = '';
+        }
+      });
+
+      // Deselect individual machine or all machines from the summary bar
+      el.selectedMachinesSummary.addEventListener('click', (e) => {
+        const deselectBtn = e.target.closest('[data-deselect-machine]');
+        if (deselectBtn) {
+          deselectMachineByName(deselectBtn.dataset.deselectMachine);
+          return;
+        }
+        if (e.target.closest('#deselectAllMachinesBtn')) {
+          deselectAllMachines();
+        }
+      });
+
+      // Machine Master Modal
+      const openMachineMaster = () => {
+        el.machineMasterModal.classList.remove('hidden');
+        el.machineMasterModal.classList.add('flex');
+        renderMachineMasterTable();
+      };
+      const closeMachineMaster = () => {
+        el.machineMasterModal.classList.add('hidden');
+        el.machineMasterModal.classList.remove('flex');
+      };
+      el.machineMasterBtn.addEventListener('click', openMachineMaster);
+      el.openZipImportQuickBtn.addEventListener('click', openMachineMaster);
+      el.closeMachineMasterBtn.addEventListener('click', closeMachineMaster);
+      el.machineMasterBackdrop.addEventListener('click', closeMachineMaster);
+      el.machineSearchInput.addEventListener('input', renderMachineMasterTable);
+
+      el.certFileInput.addEventListener('change', (e) => {
+        handleCertificateFilesUpload(e.target.files);
+        e.target.value = '';
+      });
+
+      el.certDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.certDropzone.classList.add('ring-2', 'ring-emerald-500');
+      });
+      el.certDropzone.addEventListener('dragleave', () => {
+        el.certDropzone.classList.remove('ring-2', 'ring-emerald-500');
+      });
+      el.certDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.certDropzone.classList.remove('ring-2', 'ring-emerald-500');
+        handleCertificateFilesUpload(e.dataTransfer.files);
+      });
+
+      el.addManualMachineBtn.addEventListener('click', () => {
+        machineMaster.unshift({
+          id: 'm_' + Date.now(),
+          name: `New Machine ${machineMaster.length + 1}`,
+          certNo: '',
+          value: '',
+          k: '2',
+          y: '100',
+          z: '',
+          a: '',
+          b: '12',
+          c: '',
+          unit: ''
+        });
+        saveMachineMaster();
+      });
+
+      el.machineMasterTableBody.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-mm-id]');
+        const field = e.target.dataset.mmField;
+        if (!row || !field) return;
+        const m = machineMaster.find(item => item.id === row.dataset.mmId);
+        if (m) {
+          m[field] = e.target.value;
+          safeSetLS(MACHINE_MASTER_KEY, JSON.stringify(machineMaster));
+        }
+      });
+
+      el.machineMasterTableBody.addEventListener('click', (e) => {
+        const useBtn = e.target.closest('[data-mm-use]');
+        if (useBtn) {
+          const m = machineMaster.find(item => item.id === useBtn.dataset.mmUse);
+          if (m) {
+            applyMachineToCalculator(m, true);
+            closeMachineMaster();
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-mm-del]');
+        if (delBtn) {
+          machineMaster = machineMaster.filter(item => item.id !== delBtn.dataset.mmDel);
+          saveMachineMaster();
+          showToast('Machine removed from Master Library.', 'info');
+        }
+      });
+
+      el.exportMachinesJsonBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(machineMaster, null, 2)], { type: 'application/json' });
+        triggerDownload(blob, `Machine_Master_${new Date().toISOString().slice(0, 10)}.json`);
+        showToast('Machine Master exported as JSON!', 'success');
+      });
+
+      el.importMachinesJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const arr = JSON.parse(reader.result);
+            if (!Array.isArray(arr)) throw new Error('Invalid array');
+            machineMaster = arr.map(m => ({ ...m, id: m.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)) }));
+            saveMachineMaster();
+            showToast(`Imported ${machineMaster.length} machine(s)!`, 'success');
+          } catch {
+            showToast('Invalid Machine Master JSON file.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      el.clearAllMachinesBtn.addEventListener('click', () => {
+        machineMaster = [];
+        saveMachineMaster();
+        showToast('Cleared all machines from Master Library.', 'info');
+      });
+
+      el.confirmProceedBtn.addEventListener('click', () => {
+        if (!state.typeA) {
+          showToast('Please calculate Type A Uncertainty first.', 'warning');
+          return;
+        }
+        updateTypeAVarietyUI();
+        el.postTypeAContainer.classList.remove('hidden');
+        el.postTypeAContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      // Type B delegation
+      el.addTypeBBtn.addEventListener('click', () => {
+        const nextNum = state.typeBItems.length + 1;
+        state.typeBItems.push({ name: `Machine ${nextNum}`, value: '', k: '2', y: '', z: '' });
+        renderTypeBItems();
+      });
+
+      el.typeBList.addEventListener('input', (e) => {
+        const card = e.target.closest('[data-tb-idx]');
+        if (!card) return;
+        const idx = parseInt(card.dataset.tbIdx, 10);
+        const field = e.target.dataset.tbField;
+        if (!Number.isInteger(idx) || !field || !state.typeBItems[idx]) return;
+        state.typeBItems[idx][field] = e.target.value;
+        if (field === 'name') {
+          const lbl = card.querySelector('.tb-title-label');
+          if (lbl) lbl.textContent = e.target.value || `Machine ${idx + 1}`;
+        }
+        updateSelectedMachinesSummary();
+        runFullAutoCalculate();
+      });
+
+      el.typeBList.addEventListener('change', (e) => {
+        const presetIdx = e.target.dataset.tbPreset;
+        if (presetIdx !== undefined && e.target.value) {
+          const idx = parseInt(presetIdx, 10);
+          const m = machineMaster.find(item => item.id === e.target.value);
+          if (m && state.typeBItems[idx]) {
+            state.typeBItems[idx] = { name: m.name, value: m.value ?? '', k: m.k || '2', y: m.y ?? '', z: m.z ?? '' };
+            renderTypeBItems();
+            updateSelectedMachinesSummary();
+            runFullAutoCalculate();
+          }
+        }
+      });
+
+      el.typeBList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tb-remove]');
+        if (!btn) return;
+        const idx = parseInt(btn.dataset.tbRemove, 10);
+        if (Number.isInteger(idx)) {
+          state.typeBItems.splice(idx, 1);
+          renderTypeBItems();
+          updateSelectedMachinesSummary();
+          runFullAutoCalculate();
+        }
+      });
+
+      el.calcTypeBBtn.addEventListener('click', () => calculateTypeB(false));
+
+      // Standard Uncertainties delegation
+      el.addStdBtn.addEventListener('click', () => {
+        const nextNum = state.stdItems.length + 1;
+        state.stdItems.push({ name: `Standard ${nextNum}`, a: '', b: '', c: '' });
+        renderStdItems();
+      });
+
+      el.stdList.addEventListener('input', (e) => {
+        const card = e.target.closest('[data-std-idx]');
+        if (!card) return;
+        const idx = parseInt(card.dataset.stdIdx, 10);
+        const field = e.target.dataset.stdField;
+        if (!Number.isInteger(idx) || !field || !state.stdItems[idx]) return;
+        state.stdItems[idx][field] = e.target.value;
+        if (field === 'name') {
+          const lbl = card.querySelector('.std-title-label');
+          if (lbl) lbl.textContent = e.target.value || `Standard ${idx + 1}`;
+        }
+        runFullAutoCalculate();
+      });
+
+      el.stdList.addEventListener('change', (e) => {
+        const presetIdx = e.target.dataset.stdPreset;
+        if (presetIdx !== undefined && e.target.value) {
+          const idx = parseInt(presetIdx, 10);
+          const m = machineMaster.find(item => item.id === e.target.value);
+          if (m && state.stdItems[idx]) {
+            state.stdItems[idx] = { name: m.name, a: m.a ?? '', b: m.b || '12', c: m.c ?? '' };
+            renderStdItems();
+            runFullAutoCalculate();
+          }
+        }
+      });
+
+      el.stdList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-std-remove]');
+        if (!btn) return;
+        const idx = parseInt(btn.dataset.stdRemove, 10);
+        if (Number.isInteger(idx)) {
+          state.stdItems.splice(idx, 1);
+          renderStdItems();
+          updateSelectedMachinesSummary();
+          runFullAutoCalculate();
+        }
+      });
+
+      el.calcStdBtn.addEventListener('click', () => calculateStandardUncertainties(false));
+
+      // Combined & Expanded
+      el.calcCombinedBtn.addEventListener('click', () => calculateCombined(false));
+      el.calcExpandedBtn.addEventListener('click', async () => {
+        calculateExpanded(false);
+        if (!state.expanded) return;
+
+        if (el.autoSaveCloudToggle && el.autoSaveCloudToggle.checked) {
+          await saveReportToCloud(true);
+        }
+        if (el.autoDownloadPdfToggle && el.autoDownloadPdfToggle.checked) {
+          await autoSavePdfToLocalFolder(buildReportSnapshot());
+        }
+      });
+
+      // Report Actions
+      el.saveReportBtn.addEventListener('click', () => saveReportToCloud(false));
+      el.printReportBtn.addEventListener('click', () => printReport(null));
+      el.directPdfBtn.addEventListener('click', () => autoSavePdfToLocalFolder(null));
+      el.downloadDocxBtn.addEventListener('click', () => generateDocxReport(null));
+
+      // Cloud Settings Modal
+      const openCloudModal = () => {
+        el.cloudModal.classList.remove('hidden');
+        el.cloudModal.classList.add('flex');
+      };
+      const closeCloudModal = () => {
+        el.cloudModal.classList.add('hidden');
+        el.cloudModal.classList.remove('flex');
+      };
+      el.cloudSettingsBtn.addEventListener('click', openCloudModal);
+      el.openCloudFromHistoryBtn.addEventListener('click', () => {
+        closeHistoryModal();
+        openCloudModal();
+      });
+      el.closeCloudModalBtn.addEventListener('click', closeCloudModal);
+      el.cloudBackdrop.addEventListener('click', closeCloudModal);
+
+      el.tabSheetsBtn.addEventListener('click', () => {
+        el.panelSheets.classList.remove('hidden');
+        el.panelFirebase.classList.add('hidden');
+        el.tabSheetsBtn.classList.add('border-blue-600', 'text-blue-700', 'bg-white');
+        el.tabSheetsBtn.classList.remove('border-transparent', 'text-slate-600');
+        el.tabFirebaseBtn.classList.remove('border-blue-600', 'text-blue-700', 'bg-white');
+        el.tabFirebaseBtn.classList.add('border-transparent', 'text-slate-600');
+      });
+
+      el.tabFirebaseBtn.addEventListener('click', () => {
+        el.panelFirebase.classList.remove('hidden');
+        el.panelSheets.classList.add('hidden');
+        el.tabFirebaseBtn.classList.add('border-blue-600', 'text-blue-700', 'bg-white');
+        el.tabFirebaseBtn.classList.remove('border-transparent', 'text-slate-600');
+        el.tabSheetsBtn.classList.remove('border-blue-600', 'text-blue-700', 'bg-white');
+        el.tabSheetsBtn.classList.add('border-transparent', 'text-slate-600');
+      });
+
+      el.copyAppsScriptBtn.addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = GOOGLE_APPS_SCRIPT_CODE;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Google Apps Script code copied to clipboard!', 'success');
+      });
+
+      el.saveSheetsConfigBtn.addEventListener('click', async () => {
+        const url = el.sheetsUrlInput.value.trim();
+        if (!url || !url.startsWith('https://')) {
+          showToast('Please enter a valid https:// Google Apps Script Web App URL.', 'warning');
+          return;
+        }
+        safeSetLS(LS_SHEETS_URL_KEY, url);
+        safeRemoveLS(LS_FIREBASE_CFG_KEY);
+        activeSheetsUrl = url;
+        await connectGoogleSheets(url);
+        closeCloudModal();
+      });
+
+      el.saveFirebaseConfigBtn.addEventListener('click', async () => {
+        try {
+          const cfg = JSON.parse(el.customFirebaseInput.value.trim());
+          if (!cfg.apiKey || !cfg.projectId) throw new Error('Missing apiKey or projectId');
+          safeSetLS(LS_FIREBASE_CFG_KEY, JSON.stringify(cfg));
+          safeRemoveLS(LS_SHEETS_URL_KEY);
+          activeSheetsUrl = '';
+          await connectFirebase(cfg, 'custom_firebase');
+          closeCloudModal();
+        } catch (err) {
+          showToast('Invalid Firebase JSON config. Must include apiKey and projectId.', 'error');
+        }
+      });
+
+      el.disconnectCloudBtn.addEventListener('click', () => {
+        safeRemoveLS(LS_SHEETS_URL_KEY);
+        safeRemoveLS(LS_FIREBASE_CFG_KEY);
+        activeSheetsUrl = '';
+        initCloudBackend();
+        showToast('Disconnected custom cloud config.', 'info');
+      });
+
+      // Print Preview Modal Actions
+      const closePrintPreview = () => {
+        el.printPreviewModal.classList.add('hidden');
+        el.printPreviewModal.classList.remove('flex');
+      };
+      el.closePrintPreviewBtn.addEventListener('click', closePrintPreview);
+      el.printPreviewBackdrop.addEventListener('click', closePrintPreview);
+      el.triggerIframePrintBtn.addEventListener('click', () => {
+        if (currentPrintReportData) triggerHiddenIframePrint(currentPrintReportData);
+      });
+      el.downloadPdfBtn.addEventListener('click', () => {
+        if (!currentPrintReportData) return;
+        const safeName = (currentPrintReportData.testInfo?.testParameter || 'Uncertainty_Report').replace(/[^a-z0-9]/gi, '_');
+        if (window.html2pdf) {
+          window.html2pdf()
+            .set({ margin: 10, filename: `${safeName}.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } })
+            .from(el.printPreviewContent)
+            .save();
+          showToast('Generating PDF...', 'success');
+        } else {
+          showToast('PDF library still loading, please try again.', 'warning');
+        }
+      });
+      el.downloadPrintHtmlBtn.addEventListener('click', () => {
+        if (!currentPrintReportData) return;
+        const safeName = (currentPrintReportData.testInfo?.testParameter || 'Uncertainty_Report').replace(/[^a-z0-9]/gi, '_');
+        const blob = new Blob([generatePrintableReportHTML(currentPrintReportData)], { type: 'text/html' });
+        triggerDownload(blob, `${safeName}_Printable.html`);
+        showToast('Printable HTML downloaded!', 'success');
+      });
+
+      // History Modal
+      el.viewHistoryBtn.addEventListener('click', openHistoryModal);
+      el.closeHistoryBtn.addEventListener('click', closeHistoryModal);
+      el.historyBackdrop.addEventListener('click', closeHistoryModal);
+      el.historySearchInput.addEventListener('input', renderHistoryList);
+      el.syncLocalToCloudBtn.addEventListener('click', () => autoSyncUnsyncedToCloud(true));
+
+      el.exportJsonBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(savedReports, null, 2)], { type: 'application/json' });
+        triggerDownload(blob, `Uncertainty_History_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+        showToast('History backup exported as JSON!', 'success');
+      });
+
+      el.importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed)) throw new Error('Expected JSON array');
+            let added = 0;
+            const existingIds = new Set(savedReports.map(r => r.reportId || r.id));
+            parsed.forEach(item => {
+              const id = item.reportId || item.id || generateReportId();
+              if (!existingIds.has(id)) {
+                savedReports.push({ ...item, id, reportId: id, syncedToCloud: false });
+                existingIds.add(id);
+                added++;
+              }
+            });
+            savedReports.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            saveLocalHistory(savedReports);
+            el.historyCountBadge.textContent = savedReports.length;
+            el.historyCountBadge.classList.remove('hidden');
+            renderHistoryList();
+            showToast(`Imported ${added} history record(s)!`, 'success');
+            if (cloudMode !== 'local') await autoSyncUnsyncedToCloud();
+          } catch (err) {
+            showToast('Invalid JSON backup file.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      el.historyListContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-hist-action]');
+        if (!btn) return;
+        const action = btn.dataset.histAction;
+        const id = btn.dataset.id;
+        const rep = savedReports.find(r => r.reportId === id || r.id === id);
+        if (!rep) return;
+
+        if (action === 'load') {
+          loadReportIntoApp(rep);
+        } else if (action === 'print') {
+          printReport(rep);
+        } else if (action === 'docx') {
+          generateDocxReport(rep);
+        } else if (action === 'delete') {
+          pendingDeleteId = id;
+          el.deleteModalDesc.textContent = `Permanently delete "${rep.testInfo?.testParameter || 'this report'}" from history?`;
+          el.deleteModal.classList.remove('hidden');
+          el.deleteModal.classList.add('flex');
+        }
+      });
+
+      el.cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      el.confirmDeleteBtn.addEventListener('click', async () => {
+        const idToDelete = pendingDeleteId;
+        closeDeleteModal();
+        if (idToDelete) await deleteReportFromCloud(idToDelete);
+      });
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadMachineMaster();
+      renderMeasurementInputs();
+      renderTypeBItems();
+      renderStdItems();
+      bindEvents();
+      initCloudBackend();
+    });
+  </script>
+</body>
+</html>
